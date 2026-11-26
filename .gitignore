@@ -51,5 +51,9 @@ env/
 .env.*
 !.env.example
 
+# Local Kubernetes credentials must never be committed.
+k8s/**/*-secret.yaml
+k8s/**/*-secrets.yaml
+
 /dist/
 frontend/dist/
