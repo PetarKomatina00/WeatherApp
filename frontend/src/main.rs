@@ -1,19 +1,17 @@
-
-use wasm_bindgen_futures::spawn_local;
-use yew_notifications::{Notification, NotificationFactory, NotificationsProvider};
 use assets::utility::{switch, Route};
+use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
+use yew_notifications::{Notification, NotificationFactory, NotificationsProvider};
 use yew_router::prelude::*;
 
-use crate::assets::config::{AppConfig, load_config};
+use crate::assets::config::{load_config, AppConfig};
 mod api;
 mod assets;
 mod components;
-mod pages;
 mod models;
+mod pages;
 #[function_component]
 fn App(props: &AppConfig) -> Html {
-
     let component_creator = NotificationFactory;
     html! {
         <ContextProvider<AppConfig> context={props.clone()}>
@@ -28,8 +26,8 @@ fn App(props: &AppConfig) -> Html {
 }
 fn main() {
     spawn_local(async {
-        let config: assets::config::AppConfig = load_config()
-        .await.expect("Failed to load config.json");
+        let config: assets::config::AppConfig =
+            load_config().await.expect("Failed to load config.json");
 
         yew::Renderer::<App>::with_props(config).render();
     });

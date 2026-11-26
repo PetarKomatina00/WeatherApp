@@ -1,7 +1,6 @@
-
 use web_sys::HtmlInputElement;
-use yew::prelude::*;
 use yew::html;
+use yew::prelude::*;
 
 use crate::api::api::ButtonContent;
 
@@ -9,7 +8,7 @@ use crate::api::api::ButtonContent;
 pub struct Props {
     pub data: Callback<ButtonContent>,
     pub is_loading: bool,
-    pub is_logged_in: bool
+    pub is_logged_in: bool,
 }
 #[function_component(InputButton)]
 pub fn generate_button(props: &Props) -> Html {
@@ -49,12 +48,14 @@ pub fn generate_button(props: &Props) -> Html {
         let data = props.data.clone();
         let input_value = input_value.clone();
         let is_logged_in = props.is_logged_in;
-        
+
         Callback::from(move |_event: MouseEvent| {
             data.emit((*input_value).clone());
 
-            if !is_logged_in{
-                input_value.set(ButtonContent { content: String::new() });
+            if !is_logged_in {
+                input_value.set(ButtonContent {
+                    content: String::new(),
+                });
             }
         })
     };
@@ -67,11 +68,12 @@ pub fn generate_button(props: &Props) -> Html {
         Callback::from(move |e: KeyboardEvent| {
             if e.key() == "Enter" {
                 data.emit((*input_value).clone());
-                if !is_logged_in{
-                    input_value.set(ButtonContent { content: String::new() });
+                if !is_logged_in {
+                    input_value.set(ButtonContent {
+                        content: String::new(),
+                    });
                 }
             }
-
         })
     };
 

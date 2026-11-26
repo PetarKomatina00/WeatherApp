@@ -53,7 +53,10 @@ impl Utility {
         }
     }
 
-    pub async fn store_data_in_redis(key: &str, weather_data: &WeatherData) -> Result<redis::RedisResult<()>, RedisError>{
+    pub async fn store_data_in_redis(
+        key: &str,
+        weather_data: &WeatherData,
+    ) -> Result<redis::RedisResult<()>, RedisError> {
         println!("Storing data in redis started...");
 
         let mut con = REDIS_POOL
@@ -72,7 +75,6 @@ impl Utility {
             Ok(res) => {
                 println!("Weather data successfully stored in redis");
                 return Ok(result);
-                
             }
 
             Err(err) => {

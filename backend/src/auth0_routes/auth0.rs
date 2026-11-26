@@ -1,6 +1,10 @@
 use std::env;
 
-use rocket::{http::{Cookie, CookieJar, SameSite, Status}, response::Redirect, serde::json::Json};
+use rocket::{
+    http::{Cookie, CookieJar, SameSite, Status},
+    response::Redirect,
+    serde::json::Json,
+};
 use rocket_oauth2::{OAuth2, TokenResponse};
 pub struct Auth0;
 
@@ -75,9 +79,8 @@ pub fn api_token(jar: &CookieJar<'_>) -> Result<Json<String>, Status> {
     Ok(Json(token))
 }
 
-
 #[get("/logout")]
-pub fn logout(jar: &CookieJar<'_>) -> Redirect{
+pub fn logout(jar: &CookieJar<'_>) -> Redirect {
     dotenv::dotenv().ok();
 
     //println!("Removing cookie");
@@ -89,8 +92,10 @@ pub fn logout(jar: &CookieJar<'_>) -> Redirect{
     let FRONTEND_KUBER_URL = env::var("FRONTEND_KUBER_URL").expect("Could not get frontend url");
     let frontend_dev_url = env::var("FRONTEND_URL").expect("Could not get frontend dev url");
     let return_to = format!("{}", frontend_dev_url);
-    let url = format!("https://{}/v2/logout?client_id={}&returnTo={}", 
-    auth0_domain, client_id, return_to);
+    let url = format!(
+        "https://{}/v2/logout?client_id={}&returnTo={}",
+        auth0_domain, client_id, return_to
+    );
 
     Redirect::to(url)
 }

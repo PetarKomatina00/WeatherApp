@@ -28,7 +28,6 @@ pub async fn test_redis_store_data() {
     let _ = Utility::delete_data_in_redis(&weather_data.name)
         .await
         .unwrap();
-
 }
 
 #[async_test]

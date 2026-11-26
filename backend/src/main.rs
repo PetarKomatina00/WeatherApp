@@ -9,24 +9,27 @@ use utoipa::OpenApi;
 
 use utoipa_swagger_ui::SwaggerUi;
 
-use crate::{mock::fake_endpoint, redis_utility::weather_single_flight::WeatherSingleFlight, repositories::claude_repository::ClaudeRepository};
+use crate::{
+    mock::fake_endpoint,
+    repositories::claude_repository::ClaudeRepository,
+};
 #[macro_use]
 extern crate rocket;
 
 pub mod auth0_routes;
+pub mod benchmark;
 pub mod config_cors;
-pub mod jwt;
 mod instance;
+pub mod jwt;
+pub mod mock;
 pub mod models;
 pub mod redis_utility;
 pub mod repositories;
 pub mod rocket_routes;
-pub mod mock;
-pub mod benchmark;
 mod schema;
 pub mod swagger;
+#[cfg(test)]
 pub mod tests;
-
 
 #[database("postgres")]
 pub struct DbConnection(PgConnection);
@@ -41,31 +44,44 @@ pub fn establish_connection() -> PgConnection {
 async fn main() -> Result<(), rocket::Error> {
     let _city_name = String::from("Barcelona");
     let cors: rocket_cors::Cors = config_cors::cors::cors().expect("Cannot create CORS");
-    let rocket  = rocket::build()
+    let rocket = rocket::build()
         .attach(cors)
         .attach(OAuth2::<auth0_routes::auth0::Auth0>::fairing("auth0"))
         .attach(DbConnection::fairing())
         .attach(api_logs_repository::ApiLogger)
         .attach(instance::InstanceIdentity::from_env().expect("Invalid INSTANCE_ID"))
         .manage(mock::fake_endpoint::FakeWeatherState {
-            calls: AtomicUsize::new(0)
+            calls: AtomicUsize::new(0),
         })
-        .manage(WeatherSingleFlight::new())
-        .manage(rocket_routes::routing_route::CarRouter::from_env().expect("Invalid routing configuration"))
+        .manage(
+            rocket_routes::routing_route::CarRouter::from_env()
+                .expect("Invalid routing configuration"),
+        )
         .manage(ClaudeRepository::new())
-        .mount("/backend", routes![
-            rocket_routes::weather_route::get_weather_api,
-            rocket_routes::routing_route::car_route,
-            api_logs_route::get_api_logs,
-            jwt::jwt_routes::get_user_claim, 
-            jwt::jwt_routes::who_am_i,
-            rocket_routes::claude_route::chat,
-            ])
+        .mount(
+            "/backend",
+            routes![
+                rocket_routes::weather_route::get_weather_api,
+                rocket_routes::routing_route::car_route,
+                api_logs_route::get_api_logs,
+                jwt::jwt_routes::get_user_claim,
+                jwt::jwt_routes::who_am_i,
+                rocket_routes::claude_route::chat,
+            ],
+        )
         .mount(
             "/",
-            SwaggerUi::new("/swagger-ui/<_..>").url("/api-docs/openapi.json", ApiDoc::openapi())
+            SwaggerUi::new("/swagger-ui/<_..>").url("/api-docs/openapi.json", ApiDoc::openapi()),
         )
-        .mount("/", routes![fake_endpoint::get_fake_weather_data, fake_endpoint::get_number_of_calls, fake_endpoint::reset_state_counter, benchmark::openweather_benchmark::benchmark_weather])
+        .mount(
+            "/",
+            routes![
+                fake_endpoint::get_fake_weather_data,
+                fake_endpoint::get_number_of_calls,
+                fake_endpoint::reset_state_counter,
+                benchmark::openweather_benchmark::benchmark_weather
+            ],
+        )
         .mount(
             "/backend/auth0",
             routes![
@@ -79,7 +95,7 @@ async fn main() -> Result<(), rocket::Error> {
         .await?;
 
     println!("Starting rocket");
-    for route in rocket.routes(){
+    for route in rocket.routes() {
         println!("{} {} {:?}", route.method, route.uri, route.name);
     }
     rocket.launch().await?;

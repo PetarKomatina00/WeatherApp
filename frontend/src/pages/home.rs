@@ -1,15 +1,14 @@
-
 use crate::assets::config::AppConfig;
 use crate::assets::utility::Route;
 use crate::components::chat::chat_window::ChatWindow;
 use crate::components::front_image::FrontImage;
 use crate::components::login_button::{Auth0Action, LoginButton};
 use crate::components::login_modal::LoginModal;
-use crate::components::spinner::Spinner;
 use crate::components::route_planner::RoutePlanner;
+use crate::components::spinner::Spinner;
 // use crate::components::weather_card::_Props::weather_data;
-use crate::components::weather_card::WeatherCard;
 use crate::api::api::{fetch_weather_data, ButtonContent};
+use crate::components::weather_card::WeatherCard;
 use crate::models::Profile;
 use gloo::console::log;
 use reqwasm::http::Request;
@@ -18,10 +17,8 @@ use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 use yew_router::hooks::use_navigator;
 
-
 #[function_component(Home)]
 pub fn home() -> Html {
-
     //fetch_weather_data
     let config = use_context::<AppConfig>().expect("Could not load config.json");
     let backend_url = config.backend_url;
@@ -31,7 +28,6 @@ pub fn home() -> Html {
     let is_login_modal_open = use_state(|| false);
     let user_profile: UseStateHandle<Option<Profile>> = use_state(|| None::<Profile>);
     let is_logged_in = use_state(|| false);
-    
 
     let is_logged_in_handle = is_logged_in.clone();
     let user_profile_handle = user_profile.clone();
@@ -41,7 +37,7 @@ pub fn home() -> Html {
     use_effect_with((), move |_| {
         let backend_url = backend_url_copy.clone();
         spawn_local(async move {
-            let url = format!("{}/whoami",backend_url);
+            let url = format!("{}/whoami", backend_url);
             let response = Request::get(&url)
                 .header("Accept", "application/json")
                 .credentials(web_sys::RequestCredentials::Include)
@@ -173,7 +169,7 @@ pub fn home() -> Html {
         }
         <div class="background-image-section">
             if *is_loading_handle{
-                
+
             }
             <FrontImage data = {on_submit} is_loading = {*is_loading_handle} is_logged_in = {*is_logged_in}/>
 
@@ -185,7 +181,7 @@ pub fn home() -> Html {
                     <WeatherCard weather_data = {data}/>
                 }
             }
-            
+
             // <LoginButton/>
         </div>
 

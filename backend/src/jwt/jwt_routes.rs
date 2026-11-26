@@ -4,10 +4,8 @@ use crate::models::{Claims, Profile};
 
 use super::jwt_guards::{User, UserProfile};
 
-
-
 #[get("/get/user/claim")]
-pub fn get_user_claim(user: User) -> Json<Claims>{
+pub fn get_user_claim(user: User) -> Json<Claims> {
     //println!("Hello, {}", user.0.sub);
     //println!("User role: {:?}", user.0.user_type);
     println!("Super duper");

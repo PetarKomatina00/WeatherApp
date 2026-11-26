@@ -1,3 +1,6 @@
 pub mod models;
 pub mod redis_test;
 pub mod weather_test;
+pub mod redis_lease_test;
+
+pub mod distributed_weather_test;

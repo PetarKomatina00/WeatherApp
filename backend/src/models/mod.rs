@@ -1,11 +1,10 @@
-
+use crate::schema::*;
 use chrono::NaiveDateTime;
 use diesel::prelude::{Insertable, Queryable};
 use serde::{Deserialize, Serialize};
 use shared::WeatherData;
-use uuid::Uuid;
-use crate::schema::*;
 use tokio::sync::Notify;
+use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct UserInfo {
@@ -15,7 +14,7 @@ pub struct UserInfo {
 }
 
 #[derive(Debug, Serialize, Deserialize, Queryable)]
-pub struct ApiLogs{
+pub struct ApiLogs {
     pub logs_id: Uuid,
     pub trace_id: String,
     pub func_call: String,
@@ -26,13 +25,13 @@ pub struct ApiLogs{
 }
 
 #[derive(Insertable, Debug)]
-#[table_name="api_logs"]
-pub struct NewApiLogs{
+#[table_name = "api_logs"]
+pub struct NewApiLogs {
     pub trace_id: String,
     pub func_call: String,
     pub status: String,
     pub location: Option<String>,
-    pub error_message: Option<String>
+    pub error_message: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -108,5 +107,5 @@ pub struct ClaudeServiceRequest {
     pub conversation_id: String,
     pub question: String,
     pub use_mcp_weather: bool,
-    pub weather_data: Option<WeatherData>
+    pub weather_data: Option<WeatherData>,
 }

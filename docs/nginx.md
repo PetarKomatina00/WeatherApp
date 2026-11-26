@@ -4,7 +4,7 @@
 
 NGINX distributes HTTP requests across three equally weighted backend instances.
 This stage demonstrates round robin and identifies the process behind each
-response. Distributed single-flight, algorithm comparisons, TLS, and host-level
+response. Algorithm comparisons, TLS, and host-level
 high availability remain later steps.
 
 ```text
@@ -266,38 +266,19 @@ completed successfully. The orphaned legacy single-backend container was not
 removed. Temporary detailed logging on one backend was reverted before the final
 HTTP experiment.
 
-## Next step: distributed single-flight
+## Distributed single-flight
 
-The round-robin result is ready for review. A controlled follow-up experiment
-used the existing local weather mock and a unique, initially uncached test city:
-30 simultaneous requests returned HTTP 200, distributed 10/10/10. Logs counted
-exactly one mock provider call in each process, three calls in total. The probe
-cache key was removed afterwards. No real weather provider was used. This is
-evidence of the current limitation, not verification of distributed coordination.
+The weather route now coordinates replicas through Redis leases. See
+[distributed weather coordination](distributed-weather.md) for implementation,
+failure behavior, test commands, and limits of the guarantees.
 
-The next implementation needs its own approved plan.
-`WeatherSingleFlight` currently coordinates only inside each Rust process.
-Several replicas can independently become leaders for the same uncached city
-before any has populated the shared Redis cache. A shared cache alone does not
-prevent duplicate provider calls.
-
-Proposed scope for the next change:
-
-1. Preserve local single-flight to reduce redundant Redis coordination per process.
-2. Add an atomic per-city Redis lease with a unique ownership token and expiry,
-   followed by a cache recheck before calling the provider. Release or renew only
-   when the ownership token still matches.
-3. Give followers bounded cache polling with backoff/jitter and explicit behavior
-   for provider errors, Redis errors, cancellation, and leader disappearance.
-4. Replace blocking mock delay with asynchronous waiting and make counted local
-   provider tests reproducible across all three processes.
-5. Verify normal cold-cache deduplication, independent cities, stale-owner cleanup,
-   timeout, and leader failure before claiming guarantees.
-
-The next proposal should define expiration/renewal and provider timeout budgets
-explicitly. A Redis lease cannot
-unconditionally promise exactly one provider call if the holder stalls beyond
-its lease. Review these guarantees before choosing the implementation.
-
-Distributed coordination is not implemented in this change. A single proxy and
-shared database on one host still do not supply host-level high availability.
+The earlier experiment with local Notify produced three provider calls across
+three replicas; this was historical evidence of the limitation. The new automated
+test starts three independent OS processes against shared Redis and a counted
+local HTTP provider and verifies one upstream call. A separate full Docker test,
+`python3 scripts/check_distributed_weather.py`, exercises the production NGINX
+configuration and three real Rocket containers with isolated Redis/PostgreSQL
+and a delayed provider. It verifies cold-cache deduplication and cache reuse;
+see the linked guide for requirements and scope. Rebuild regular backend images
+before manually testing the new route. A single proxy and shared database on one host do not provide host-level
+high availability.

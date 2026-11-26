@@ -29,26 +29,25 @@ pub struct ApiLogs {
     pub error_message: Option<String>,
 }
 
-
 #[derive(Deserialize, Debug)]
-pub struct GeoResult{
+pub struct GeoResult {
     pub lat: String,
     pub lon: String,
 }
 
 #[derive(Clone, PartialEq)]
-pub enum MessageRole{
+pub enum MessageRole {
     User,
-    Assistant
+    Assistant,
 }
 
 #[derive(Clone, PartialEq)]
-pub struct ChatMessage{
+pub struct ChatMessage {
     pub role: MessageRole,
     pub content: String,
 }
 
 #[derive(Serialize)]
-pub struct AskRequest{
-    pub question: String
+pub struct AskRequest {
+    pub question: String,
 }

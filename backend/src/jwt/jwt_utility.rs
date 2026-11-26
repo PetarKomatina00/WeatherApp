@@ -1,7 +1,7 @@
 use std::{collections::HashSet, env};
 
-use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
 use crate::models::{Claims, JsonWebKey, Profile, TokenRequest, VecJsonWebKey};
+use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
 
 pub async fn validate_token(access_token: &str) -> Result<Claims, String> {
     //println!("Validation started");
@@ -67,8 +67,6 @@ async fn get_concrete_web_key(kid: String) -> Option<JsonWebKey> {
     None
 }
 
-
-
 pub async fn get_access_token(_decoded_jwe: &str) -> Result<String, String> {
     dotenv::dotenv().ok();
 
@@ -76,7 +74,8 @@ pub async fn get_access_token(_decoded_jwe: &str) -> Result<String, String> {
     let client_secret = env::var("CLIENT_SECRET").expect("Cannot get client secret");
     let audience = env::var("AUDIENCE").expect("Cannot get audience");
 
-    let BACKEND_KUBER_URL: String = env::var("BACKEND_KUBER_URL").expect("Could not get backend prod url");
+    let BACKEND_KUBER_URL: String =
+        env::var("BACKEND_KUBER_URL").expect("Could not get backend prod url");
     let client = reqwest::Client::builder()
         .cookie_store(true)
         .build()
@@ -100,7 +99,7 @@ pub async fn get_access_token(_decoded_jwe: &str) -> Result<String, String> {
         audience: audience.as_str(),
         redirect_uri: redirect_uri.as_str(),
     };
-   // println!("Code: {}", decoded_jwe);
+    // println!("Code: {}", decoded_jwe);
     let request = client
         .request(
             reqwest::Method::POST,
@@ -117,7 +116,6 @@ pub async fn get_access_token(_decoded_jwe: &str) -> Result<String, String> {
     //println!("Access Token: {:?}", token_response.access_token);
     Ok(String::from("a"))
 }
-
 
 pub async fn get_user_info(access_token: &str) -> Result<Profile, String> {
     dotenv::dotenv().ok();
@@ -140,15 +138,11 @@ pub async fn get_user_info(access_token: &str) -> Result<Profile, String> {
     match response.status().is_success() {
         true => {
             let body: Profile = response
-            .json::<Profile>()
-            .await
-            .expect("Could not convert into UserProfile");
+                .json::<Profile>()
+                .await
+                .expect("Could not convert into UserProfile");
             Ok(body)
         }
-        false => {
-            Err(String::from("Something went wrong with the get user info"))
-        }
+        false => Err(String::from("Something went wrong with the get user info")),
     }
-        
 }
-

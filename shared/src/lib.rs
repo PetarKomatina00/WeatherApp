@@ -84,7 +84,7 @@ impl Default for WeatherData {
 pub struct ClaudeRequest {
     pub question: String,
     pub use_mcp_weather: bool,
-    pub weather_data: Option<WeatherData>
+    pub weather_data: Option<WeatherData>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]

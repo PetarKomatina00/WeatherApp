@@ -15,7 +15,5 @@ pub fn markdown_to_html(markdown: &str) -> Html {
 
     let safe_html = ammonia::clean(&html_output);
 
-    Html::from_html_unchecked(
-        AttrValue::from(safe_html)
-    )
+    Html::from_html_unchecked(AttrValue::from(safe_html))
 }

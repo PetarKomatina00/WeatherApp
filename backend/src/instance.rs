@@ -1,6 +1,9 @@
 use std::env;
 
-use rocket::{fairing::{Fairing, Info, Kind}, Request, Response};
+use rocket::{
+    fairing::{Fairing, Info, Kind},
+    Request, Response,
+};
 
 /// Identifies the process that produced a response, independently of the proxy.
 pub struct InstanceIdentity {

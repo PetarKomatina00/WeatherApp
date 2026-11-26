@@ -1,11 +1,11 @@
-use std::env;
-use rocket::{State, serde::json::Json};
+use rocket::{http::Status, response::status, serde::json::Json};
 use serde::Deserialize;
+use std::env;
 //use crate::models::weather::WeatherData;
 use shared::WeatherData;
 use utoipa::OpenApi;
 
-use crate::{jwt::{jwt_guards::User, jwt_utility}, models::UserInfo, redis_utility::weather_single_flight::WeatherSingleFlight, repositories::weather_repository::WeatherRepository};
+use crate::{models::UserInfo, repositories::weather_repository::WeatherRepository};
 // use crate::models::weather::WeatherData;
 
 #[derive(Deserialize, Debug)]
@@ -21,7 +21,9 @@ struct TokenResponse {
     path = "/fetch/{city}",
     responses(
         (status = 200, description = "WeatherData found successfully", body = WeatherData),
-        (status = NOT_FOUND, description = "WeatherData was not found")
+        (status = 400, description = "Invalid city"),
+        (status = 503, description = "Weather or cache temporarily unavailable"),
+        (status = 504, description = "Weather request timed out")
     ),
     params(
         ("city" = String, Path, description = "Enter city to call API"),
@@ -29,13 +31,23 @@ struct TokenResponse {
     tag = "Get Operation"
 )]
 #[get("/fetch/<city>")]
-pub async fn get_weather_api(/*_user: User,*/ city: String, single_flight: &State<WeatherSingleFlight>) -> Json<WeatherData> {
-    let weather_data = WeatherRepository::get_city_weather_by_name_sf(&city, single_flight.inner())
+pub async fn get_weather_api(
+    city: String,
+) -> Result<Json<WeatherData>, status::Custom<Json<serde_json::Value>>> {
+    WeatherRepository::get_city_weather_by_name(&city)
         .await
-        .unwrap();
-    Json(weather_data)
+        .map(Json)
+        .map_err(|error| {
+            let (status, code) = match error.as_str() {
+                "City must not be empty" => (Status::BadRequest, "invalid_city"),
+                "Weather request timed out" | "Weather provider timed out" => {
+                    (Status::GatewayTimeout, "weather_timeout")
+                }
+                _ => (Status::ServiceUnavailable, "weather_unavailable"),
+            };
+            status::Custom(status, Json(serde_json::json!({"code": code})))
+        })
 }
-
 
 pub async fn fetch_access_token() -> Result<(), String> {
     dotenv::dotenv().ok();

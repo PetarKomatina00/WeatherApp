@@ -1,3 +1,3 @@
-pub mod utility;
-pub mod markdown;
 pub mod config;
+pub mod markdown;
+pub mod utility;

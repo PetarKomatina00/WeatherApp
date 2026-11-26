@@ -1,22 +1,26 @@
-
-
-use time::Duration;
+use crate::{
+    api::chat::send_chat_message,
+    assets::{config::AppConfig, markdown::markdown_to_html},
+};
+use gloo_net::http::Request;
 use gloo_timers::callback::Timeout;
 use shared::{ClaudeResponse, WeatherData};
+use time::Duration;
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlInputElement;
-use yew::{Callback, Event, Html, InputEvent, KeyboardEvent, MouseEvent, Properties, SubmitEvent, TargetCast, function_component, html, use_context, use_effect_with, use_mut_ref, use_state};
-use gloo_net::http::Request;
-use yew_notifications::{Notification, NotificationType, use_notification};
-use crate::{api::chat::send_chat_message, assets::{config::AppConfig, markdown::markdown_to_html}};
+use yew::{
+    function_component, html, use_context, use_effect_with, use_mut_ref, use_state, Callback,
+    Event, Html, InputEvent, KeyboardEvent, MouseEvent, Properties, SubmitEvent, TargetCast,
+};
+use yew_notifications::{use_notification, Notification, NotificationType};
 
 #[derive(Properties, PartialEq)]
 pub struct Props {
     pub weather_data: Option<WeatherData>,
 }
 #[function_component(ChatWindow)]
-pub fn chat_window(props: &Props) -> Html{
+pub fn chat_window(props: &Props) -> Html {
     let config = use_context::<AppConfig>().expect("Could not load config.json");
     let backend_url = config.backend_url;
     let question = use_state(String::new);
@@ -24,14 +28,13 @@ pub fn chat_window(props: &Props) -> Html{
     let is_claude_loading = use_state(|| false);
     let debouncer_timer = use_mut_ref(|| None::<Timeout>);
     let use_mcp_weather = use_state(|| false);
-    
-    let notifications_manager = use_notification::<Notification>();
 
+    let notifications_manager = use_notification::<Notification>();
 
     let on_use_mcp_weather_change = {
         let use_mcp_weather = use_mcp_weather.clone();
 
-        Callback::from(move |e: Event|{
+        Callback::from(move |e: Event| {
             let input: HtmlInputElement = e.target_unchecked_into();
 
             use_mcp_weather.set(input.checked());
@@ -48,10 +51,8 @@ pub fn chat_window(props: &Props) -> Html{
                 web_sys::console::log_1(&JsValue::from_str(&(input.value()).to_string()));
             });
             *debouncer_timer.borrow_mut() = Some(timeout);
-
         })
     };
-
 
     let on_send = {
         let question = question.clone();
@@ -73,24 +74,41 @@ pub fn chat_window(props: &Props) -> Html{
 
             is_claude_loading.set(true);
             spawn_local(async move {
-                notifications_manager.spawn(Notification::new(NotificationType::Info, String::from("Zahtev Claude-u"), String::from("Uspesno poslat"), Duration::seconds(5)));
+                notifications_manager.spawn(Notification::new(
+                    NotificationType::Info,
+                    String::from("Zahtev Claude-u"),
+                    String::from("Uspesno poslat"),
+                    Duration::seconds(5),
+                ));
                 let question_string = (*question).clone();
-                let result = send_chat_message(&question_string, (*use_mcp_weather).clone(), weather_data, backend_url).await;
+                let result = send_chat_message(
+                    &question_string,
+                    (*use_mcp_weather).clone(),
+                    weather_data,
+                    backend_url,
+                )
+                .await;
 
-                match result{
+                match result {
                     Ok(claude_response) => {
                         response.set(claude_response);
                         is_claude_loading.set(false);
                         question.set(String::new())
-                    },
+                    }
                     Err(e) => {
                         is_claude_loading.set(false);
-                        web_sys::console::log_1(&format!("Question: {}, MCP: {}", *question, *use_mcp_weather).into());
-                        notifications_manager.spawn(Notification::new(NotificationType::Error, String::from("Zahtev zavrsen"), String::from(format!("{}", e)), Duration::seconds(5)));
+                        web_sys::console::log_1(
+                            &format!("Question: {}, MCP: {}", *question, *use_mcp_weather).into(),
+                        );
+                        notifications_manager.spawn(Notification::new(
+                            NotificationType::Error,
+                            String::from("Zahtev zavrsen"),
+                            String::from(format!("{}", e)),
+                            Duration::seconds(5),
+                        ));
                     }
                 }
             });
-            
         })
     };
     html! {

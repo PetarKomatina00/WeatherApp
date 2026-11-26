@@ -5,7 +5,10 @@ use web_sys::{js_sys::Math, window};
 use yew::prelude::*;
 use yew_router::Routable;
 
-use crate::{models::GeoResult, pages::{admin_page::AdminPage, home::Home}};
+use crate::{
+    models::GeoResult,
+    pages::{admin_page::AdminPage, home::Home},
+};
 #[derive(Clone, Routable, PartialEq)]
 pub enum Route {
     #[at("/")]

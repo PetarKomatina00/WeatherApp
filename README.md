@@ -6,6 +6,9 @@ to calculate a driving route with OSRM. See [setup, API, and verification](docs/
 NGINX learning setup: the production Compose file places an HTTP reverse proxy
 in front of three backend instances using round robin. Responses identify their
 backend through `X-Backend-Instance`. See [the step-by-step guide](docs/nginx.md).
+Run `python3 scripts/check_distributed_weather.py` to verify distributed
+single-flight through NGINX and three real backend containers using an isolated
+counted weather provider. See [test requirements and guarantees](docs/distributed-weather.md#full-nginx-integration-test).
 
 A full stack weather and camping application built primarily in **Rust**, with **Yew/WebAssembly frontend**. Tools and technologies used: Rust backend, Redis caching, PostgreSQL persistence, authentication and authorization through Auth0, an MCP-powered AI assistant, Docker infrastructure and Kubernetes.
 
@@ -17,7 +20,9 @@ The objective is not merely to add features, but to understand how the applicati
 
 ## Engineering Highlights from Most valuable to Least valuable (My opinion)
 
-### 1. Combining duplicate requests per city with Tokio `Notify`
+### 1. Combining duplicate requests per city
+
+The production weather route now uses [Redis distributed single-flight](docs/distributed-weather.md). The following description and preliminary benchmark document the earlier process-local implementation using Tokio `Notify`.
 
 Weather data is cached in Redis, but a cache miss creates a problem. If many users request the same city simultaneously, every request could call the OpenWeather API.
 
@@ -96,7 +101,7 @@ The flight entry is removed from the `HashMap` after completion so that only cur
 
 > `tokio::Notify` provides coordination between asynchronous tasks **inside one backend process**. 
 
-Cross process coordination between multiple backend instances is a separate distributed systems problem and is planned through Redis based distributed locking. **This is yet to be implemented.**
+Cross-process coordination is now implemented with Redis leases. See [behavior, guarantees, and reproducible tests](docs/distributed-weather.md). The historical benchmark below does not measure the new implementation.
 
 ### Preliminary benchmark
 

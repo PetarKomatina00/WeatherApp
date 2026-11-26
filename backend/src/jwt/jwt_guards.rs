@@ -1,7 +1,10 @@
-use rocket::{http::Status, request::{FromRequest, Outcome}};
+use super::jwt_utility::{get_user_info, validate_token};
 use crate::models::{Claims, Profile};
 use rocket::request::Request;
-use super::jwt_utility::{get_user_info, validate_token};
+use rocket::{
+    http::Status,
+    request::{FromRequest, Outcome},
+};
 pub struct User(pub Claims);
 
 #[rocket::async_trait]
@@ -14,10 +17,10 @@ impl<'r> FromRequest<'r> for User {
 
         let auth_header = req.headers().get_one("Authorization");
 
-        if auth_header.is_some(){
+        if auth_header.is_some() {
             let secret_token = auth_header.unwrap();
-            if secret_token == "Bearer secret-token"{
-                return Outcome::Success(User(Claims::default()))
+            if secret_token == "Bearer secret-token" {
+                return Outcome::Success(User(Claims::default()));
             }
         }
 

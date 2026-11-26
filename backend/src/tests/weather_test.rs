@@ -25,10 +25,11 @@ async fn test_get_weather_api() {
     let city = String::from("Barcelona");
     let client = reqwest::Client::new();
 
-    let backend_kuber_url = env::var("BACKEND_KUBER_URL").expect("Could not load backend kuber url");
+    let backend_kuber_url =
+        env::var("BACKEND_KUBER_URL").expect("Could not load backend kuber url");
     let backend_dev_url = env::var("BACKEND_DEV_URL").expect("Could not load backend kuber url");
-    
-    let url = format!("{}/{}", backend_kuber_url,city);
+
+    let url = format!("{}/{}", backend_kuber_url, city);
     let response = client
         .get(&url)
         .bearer_auth("secret-token")

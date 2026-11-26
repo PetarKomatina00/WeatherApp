@@ -18,7 +18,6 @@ pub struct Auth0Props {
 
 #[function_component(LoginButton)]
 pub fn login_button(props: &Auth0Props) -> Html {
-
     let config = use_context::<AppConfig>().expect("Could not load config.json");
     let backend_url = config.backend_url;
     let mut url = String::default();

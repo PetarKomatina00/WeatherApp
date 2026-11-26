@@ -1,4 +1,3 @@
-
 use gloo::console::log;
 use gloo_net::http::Request;
 use gloo_timers::callback::Timeout;
@@ -6,11 +5,14 @@ use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 use yew_router::hooks::use_navigator;
 
-use crate::{assets::{config::AppConfig, utility::Route}, components::spinner::Spinner, models::ApiLogs};
+use crate::{
+    assets::{config::AppConfig, utility::Route},
+    components::spinner::Spinner,
+    models::ApiLogs,
+};
 
 #[function_component(AdminPage)]
 pub fn admin_page() -> Html {
-
     let config = use_context::<AppConfig>().expect("Could not load config.json");
     let backend_url = config.backend_url;
 
