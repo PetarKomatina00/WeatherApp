@@ -6,3 +6,4 @@ pub mod user_info;
 pub mod weather_card;
 pub mod spinner;
 pub mod chat;
+pub mod route_planner;

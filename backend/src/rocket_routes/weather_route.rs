@@ -114,10 +114,12 @@ pub async fn fetch_auth0_userinfo(access_token: &str) -> Result<UserInfo, String
 #[derive(OpenApi)]
 #[openapi(
     paths(
-        get_weather_api
+        get_weather_api,
+        crate::rocket_routes::routing_route::car_route
     ),
     components(
-        schemas(WeatherData)
+        schemas(WeatherData, shared::routing::Coordinates, shared::routing::RouteRequest,
+            shared::routing::RouteResponse, shared::routing::RouteError)
     ),
     tags(
         (name = "Petar Komatina", description = "Endpoints for fetchin data")

@@ -1,5 +1,15 @@
 # Private trip planning
 
+<<<<<<< HEAD
+=======
+## Current car-routing delivery — November 2, 2026
+
+The user authorized a new, stateless car-routing slice on the current checkout.
+This is independent of the historical private-trip implementation described below.
+See [car-routing.md](car-routing.md) for the current API, setup, and verification.
+Weather sampling, truck restrictions, persistence, and crawling are later work.
+
+>>>>>>> 3a642d9 (Added three seperated backend instances with NGINX as a LoadBalancer using RoundRobin algorithm.)
 ## Publication status
 
 `main` contains only the documentation for this feature. The application changes

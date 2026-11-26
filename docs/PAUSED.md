@@ -1,15 +1,31 @@
 # Paused: private trips and route planning
 
+<<<<<<< HEAD
 Status: PAUSED at the user's request on October 28, 2026.
 Do not resume feature development until the user asks to continue.
+=======
+Status: PARTIALLY RESUMED on November 2, 2026.
+The user explicitly authorized car routing between two coordinates, frontend and
+backend implementation, delegated work, and relevant verification. No commit or
+push is authorized. Private trip persistence, truck routing, forecasts, crawlers,
+and simulations remain outside this resumed scope.
+The original feature was paused on October 28, 2026.
+>>>>>>> 3a642d9 (Added three seperated backend instances with NGINX as a LoadBalancer using RoundRobin algorithm.)
 On October 29, the user requested documentation-only publication on `main` and
 removal of the previously published feature branch. The remote feature branch
 was deleted; application changes are excluded from `main`.
 The implementation remains on the local `feature/private-trips-mentoring` branch
 at commit `8c7d89e9e1d3c1ca9258da1904d04ddaf5dd1d30` in the current workspace.
 That local branch is not available through a fresh clone from GitHub.
+<<<<<<< HEAD
 Do not merge or publish its application changes without explicit authorization.
 Feature development remains paused.
+=======
+On November 2, 2026, inspection of this workspace found only `main`; the historical
+implementation branch is not present. Do not assume those application changes exist.
+Do not merge or publish its application changes without explicit authorization.
+Only the car-routing scope above is resumed.
+>>>>>>> 3a642d9 (Added three seperated backend instances with NGINX as a LoadBalancer using RoundRobin algorithm.)
 
 ## Completed work preserved locally (not on main)
 

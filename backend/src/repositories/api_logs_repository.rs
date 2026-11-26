@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::env;
 
 use diesel::result::Error;
@@ -73,8 +72,11 @@ impl Fairing for ApiLogger{
         // };
 
         //println!("{} {}", origin_path, query);
-        let function_name = request.route()
-            .map(|r: &rocket::Route| r.name.as_ref().unwrap()).unwrap_or(&Cow::from("unknown")).to_string();
+        let function_name = request
+            .route()
+            .and_then(|route| route.name.as_deref())
+            .unwrap_or("unknown")
+            .to_owned();
 
         let user_id: String = request
             .local_cache(|| String::from("")).into();
@@ -104,4 +106,32 @@ impl Fairing for ApiLogger{
         };
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ApiLogger;
+    use rocket::{http::Status, local::asynchronous::Client};
+    use utoipa::OpenApi;
+    use utoipa_swagger_ui::SwaggerUi;
+
+    #[derive(OpenApi)]
+    struct TestApi;
+
+    #[rocket::async_test]
+    async fn unnamed_routes_complete_without_a_logging_panic() {
+        let client = Client::tracked(
+            rocket::build().attach(ApiLogger).mount(
+                "/",
+                SwaggerUi::new("/swagger-ui/<_..>")
+                    .url("/api-docs/openapi.json", TestApi::openapi()),
+            ),
+        )
+        .await
+        .unwrap();
+
+        let response = client.get("/api-docs/openapi.json").dispatch().await;
+        assert_eq!(response.status(), Status::Ok);
+        assert!(response.into_json::<serde_json::Value>().await.is_some());
+    }
 }

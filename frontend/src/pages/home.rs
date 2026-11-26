@@ -6,6 +6,7 @@ use crate::components::front_image::FrontImage;
 use crate::components::login_button::{Auth0Action, LoginButton};
 use crate::components::login_modal::LoginModal;
 use crate::components::spinner::Spinner;
+use crate::components::route_planner::RoutePlanner;
 // use crate::components::weather_card::_Props::weather_data;
 use crate::components::weather_card::WeatherCard;
 use crate::api::api::{fetch_weather_data, ButtonContent};
@@ -187,6 +188,8 @@ pub fn home() -> Html {
             
             // <LoginButton/>
         </div>
+
+        <RoutePlanner/>
 
         if *is_logged_in{
             <ChatWindow weather_data = {(*weather_data).clone()}/>

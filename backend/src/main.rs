@@ -16,6 +16,7 @@ extern crate rocket;
 pub mod auth0_routes;
 pub mod config_cors;
 pub mod jwt;
+mod instance;
 pub mod models;
 pub mod redis_utility;
 pub mod repositories;
@@ -45,13 +46,16 @@ async fn main() -> Result<(), rocket::Error> {
         .attach(OAuth2::<auth0_routes::auth0::Auth0>::fairing("auth0"))
         .attach(DbConnection::fairing())
         .attach(api_logs_repository::ApiLogger)
+        .attach(instance::InstanceIdentity::from_env().expect("Invalid INSTANCE_ID"))
         .manage(mock::fake_endpoint::FakeWeatherState {
             calls: AtomicUsize::new(0)
         })
         .manage(WeatherSingleFlight::new())
+        .manage(rocket_routes::routing_route::CarRouter::from_env().expect("Invalid routing configuration"))
         .manage(ClaudeRepository::new())
         .mount("/backend", routes![
             rocket_routes::weather_route::get_weather_api,
+            rocket_routes::routing_route::car_route,
             api_logs_route::get_api_logs,
             jwt::jwt_routes::get_user_claim, 
             jwt::jwt_routes::who_am_i,

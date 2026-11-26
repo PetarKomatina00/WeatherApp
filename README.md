@@ -1,5 +1,12 @@
 # Weather Dashboard
 
+Car-routing prototype: enter origin and destination coordinates on the home page
+to calculate a driving route with OSRM. See [setup, API, and verification](docs/car-routing.md).
+
+NGINX learning setup: the production Compose file places an HTTP reverse proxy
+in front of three backend instances using round robin. Responses identify their
+backend through `X-Backend-Instance`. See [the step-by-step guide](docs/nginx.md).
+
 A full stack weather and camping application built primarily in **Rust**, with **Yew/WebAssembly frontend**. Tools and technologies used: Rust backend, Redis caching, PostgreSQL persistence, authentication and authorization through Auth0, an MCP-powered AI assistant, Docker infrastructure and Kubernetes.
 
 The project is intentionally focused on going deeper into backend, specifically in concurrency, caching, distributed system concepts and infrastructure rather than continuously adding unrelated features.

@@ -4,13 +4,25 @@ Recorded on October 28, 2026, from the user's answers.
 These are stated preferences, not a psychological assessment or a fixed skill rating.
 Update the profile when the user reports a change.
 
+<<<<<<< HEAD
+=======
+Workflow updated on November 2, 2026: the user requested AI implementation
+and optional multi-agent delivery, with the user acting as orchestrator and reviewer.
+This supersedes the original exercise-first workflow.
+
+>>>>>>> 3a642d9 (Added three seperated backend instances with NGINX as a LoadBalancer using RoundRobin algorithm.)
 ## Starting point
 
 - The user describes himself as a stronger junior web developer.
 - WeatherApp is his second substantial application spanning frontend and backend.
 - He has studied Rust fundamentals and feels comfortable writing code.
 - Basic syntax and ownership are clear to him.
+<<<<<<< HEAD
 - He has not studied lifetimes yet and wants to pause for an explanation when needed.
+=======
+- He has not studied lifetimes yet; explain them when relevant to code review.
+  Learning pauses are now optional and requested by the user.
+>>>>>>> 3a642d9 (Added three seperated backend instances with NGINX as a LoadBalancer using RoundRobin algorithm.)
 
 ## Goals
 
@@ -18,6 +30,7 @@ Update the profile when the user reports a change.
 - Understand real production problems, their consequences, and solutions.
 - Develop WeatherApp into a product with a practical business purpose.
 - Understand architectural decisions, clean code, and useful design patterns.
+<<<<<<< HEAD
 - Build independent problem-solving skills rather than simply receive finished code.
 
 ## Learning workflow
@@ -41,6 +54,37 @@ Do not put the complete reference solution directly below an exercise unless req
   as well. Do not present patterns as mandatory.
 - Avoid large blocks of text, large code blocks, and many new topics at once.
 - Do not repeat mastered fundamentals unnecessarily; clarify them when needed.
+=======
+- Build engineering judgment through reviewing and understanding AI-written code.
+- Increase delivery of meaningful, working features using AI and appropriate delegation.
+
+## Delivery and learning workflow
+
+1. The user defines the goal, priorities, and constraints as orchestrator.
+2. The main agent proposes a bounded change, business rules, acceptance criteria,
+   and verification; the user approves or adjusts the scope before implementation.
+3. The main agent implements shared models and contracts, coordinates optional
+   subagents, integrates changes, and performs relevant checks.
+4. AI writes complete implementations by default, including relevant tests and
+   documentation. Skeletons and exercises are used only when requested.
+5. The main agent presents the code, key decisions, evidence, and limitations.
+   The user analyzes the changes and decides whether to accept them or request revisions.
+
+Once a scope is approved, do not repeatedly request approval for routine work
+within it. Material changes to scope or architecture need a new proposal.
+Commit and push still require explicit authorization.
+
+## Explanations and feedback
+
+- Explain business rules, important technical decisions, and failure scenarios
+  using concrete examples from the delivered code.
+- Give direct answers and actionable review feedback; guiding questions and
+  miniature exercises are optional when the user requests mentoring.
+- Prefer simple designs and precise names. Explain benefits and costs of new layers.
+- Keep explanations concise and do not repeat mastered Rust fundamentals.
+- Measure progress by verified behavior and maintainable delivery, not code volume
+  or number of agents. User acceptance remains distinct from automated checks.
+>>>>>>> 3a642d9 (Added three seperated backend instances with NGINX as a LoadBalancer using RoundRobin algorithm.)
 
 ## Reading material
 
