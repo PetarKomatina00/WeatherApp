@@ -132,6 +132,9 @@ pub fn home() -> Html {
     //     {(*input_value).clone()}
     // }
         <nav class="navbar navbar-expand-md navbar-light bg-light px-3">
+            if *is_logged_in {
+                <yew_router::prelude::Link<Route> to={Route::LoadBalancerLab} classes="apple-button lab-nav-link">{"Load Balancer Lab"}</yew_router::prelude::Link<Route>>
+            }
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent"
                 aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>

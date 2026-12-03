@@ -1,5 +1,11 @@
 # Weather Dashboard
 
+Development: `docker compose up -d` uses NGINX and three backend replicas with
+bind-mounted source and automatic recompilation/restart. See [setup and reload behavior](docs/development.md).
+
+Load Balancer Lab: registered users can send 10/20/40/60 requests and inspect real
+single-flight events from three backends on `/lab`. See [setup and verification](docs/load-balancer-lab.md).
+
 Car-routing prototype: enter origin and destination coordinates on the home page
 to calculate a driving route with OSRM. See [setup, API, and verification](docs/car-routing.md).
 

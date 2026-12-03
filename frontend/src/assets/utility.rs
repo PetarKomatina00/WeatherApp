@@ -7,12 +7,14 @@ use yew_router::Routable;
 
 use crate::{
     models::GeoResult,
-    pages::{admin_page::AdminPage, home::Home},
+    pages::{admin_page::AdminPage, home::Home, load_balancer_lab::LoadBalancerLab},
 };
 #[derive(Clone, Routable, PartialEq)]
 pub enum Route {
     #[at("/")]
     Home,
+    #[at("/lab")]
+    LoadBalancerLab,
     #[at("/admin")]
     AdminPage,
 }
@@ -86,6 +88,7 @@ pub fn get_random_int(number: f64) -> usize {
 pub fn switch(routes: Route) -> Html {
     match routes {
         Route::Home => html! {<Home/>},
+        Route::LoadBalancerLab => html! {<LoadBalancerLab/>},
         Route::AdminPage => html! {<AdminPage/>},
     }
 }

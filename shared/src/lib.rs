@@ -14,6 +14,7 @@ CREATE TABLE weather(
 */
 
 pub mod routing;
+pub mod lab;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

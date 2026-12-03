@@ -25,7 +25,7 @@ pub fn cors() -> Result<rocket_cors::Cors, Box<dyn Error>> {
         .into_iter()
         .map(From::from)
         .collect(),
-        allowed_headers: AllowedHeaders::some(&["Authorization", "Accept", "Content-Type"]),
+        allowed_headers: AllowedHeaders::some(&["Authorization", "Accept", "Content-Type", "X-Lab-Request"]),
         expose_headers: ["X-Backend-Instance".to_owned()].into_iter().collect(),
         allow_credentials: true,
         ..Default::default()

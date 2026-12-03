@@ -1,6 +1,8 @@
 use super::redis_lease::RedisLease;
+use crate::lab::Trace;
 use deadpool_redis::Pool;
 use rocket::tokio::time::{sleep, timeout};
+use shared::lab::EventKind;
 use shared::WeatherData;
 use std::{future::Future, time::Duration};
 
@@ -91,6 +93,43 @@ where
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<WeatherData, String>>,
 {
+    get_observed(pool, city, fetch, options, None).await
+}
+
+pub async fn get_traced_weather<F, Fut>(
+    pool: &Pool,
+    city: &str,
+    fetch: F,
+    trace: &Trace,
+) -> Result<WeatherData, String>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<WeatherData, String>>,
+{
+    get_observed(pool, city, fetch, WeatherOptions::default(), Some(trace)).await
+}
+
+async fn record(trace: Option<&Trace>, kind: EventKind) -> Result<(), String> {
+    if let Some(trace) = trace {
+        trace.emit(kind).await?;
+    }
+    Ok(())
+}
+
+async fn get_observed<F, Fut>(
+    pool: &Pool,
+    city: &str,
+    fetch: F,
+    options: WeatherOptions,
+    trace: Option<&Trace>,
+) -> Result<WeatherData, String>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<WeatherData, String>>,
+{
+    // Coordination is per normalized city, across every process using this Redis.
+    // For example, " Belgrade " and "belgrade" compete for the same lease;
+    // "Nis" uses a different lease and can fetch concurrently.
     let key = city.trim().to_ascii_lowercase();
     if key.is_empty() {
         return Err("City must not be empty".into());
@@ -101,13 +140,19 @@ where
     let lease_key = format!("flight:weather:{key}");
     let error_key = format!("flight:weather:error:{key}");
     let mut fetch = Some(fetch);
+    let mut waiting = false;
     timeout(options.request_timeout, async {
         loop {
             if let Some(result) =
                 read_outcome(pool, &key, &error_key, options.redis_timeout).await?
             {
+                if !waiting && result.is_ok() {
+                    record(trace, EventKind::CacheHit).await?;
+                }
                 return result;
             }
+            // This is the election: Redis SET NX PX admits one current owner.
+            // NGINX chooses a backend; it does not choose the lease owner.
             let lease = redis_io(
                 options.redis_timeout,
                 RedisLease::try_acquire(pool, &lease_key, options.lease),
@@ -115,17 +160,27 @@ where
             .await?;
             if let Some(lease) = lease {
                 let result = async {
-                    // Recheck after acquisition: another leader may just have completed.
+                    // Recheck after acquisition: another leader may just have completed
+                    // between our first cache read and this successful acquisition.
+                    // Without this read, we could make an unnecessary provider call.
                     if let Some(result) =
                         read_outcome(pool, &key, &error_key, options.redis_timeout).await?
                     {
+                        if result.is_ok() {
+                            record(trace, EventKind::CacheHit).await?;
+                        }
                         return result;
                     }
+                    record(trace, EventKind::Leader).await?;
+                    // The UI uses this event, rather than the backend number, to
+                    // identify the actual provider caller for this request's city.
+                    record(trace, EventKind::ProviderStarted).await?;
                     let result =
                         match timeout(options.provider_timeout, fetch.take().unwrap()()).await {
                             Ok(result) => result,
                             Err(_) => Err("Weather provider timed out".into()),
                         };
+                    record(trace, EventKind::ProviderFinished).await?;
                     let (target, clear, value, ttl) = match &result {
                         Ok(weather) => (
                             &key,
@@ -136,6 +191,10 @@ where
                         ),
                         Err(error) => (&error_key, &key, error.clone(), options.error_ttl),
                     };
+                    // Publication checks our token, writes the result and deletes
+                    // the lease atomically. An expired owner cannot overwrite a
+                    // newer owner's result. Errors are briefly shared too, so
+                    // followers do not all retry a failing provider immediately.
                     if !redis_io(
                         options.redis_timeout,
                         lease.publish(pool, target, &value, clear, ttl),
@@ -144,6 +203,7 @@ where
                     {
                         return Err("Weather lease ownership was lost".into());
                     }
+                    record(trace, EventKind::Published).await?;
                     result
                 }
                 .await;
@@ -151,6 +211,12 @@ where
                 let _ = redis_io(options.redis_timeout, lease.release(pool)).await;
                 return result;
             }
+            if !waiting {
+                record(trace, EventKind::Waiting).await?;
+                waiting = true;
+            }
+            // Followers hold no Redis connection while sleeping. Small random
+            // delays spread their reads; the outer timeout bounds total waiting.
             let jitter = uuid::Uuid::new_v4().as_bytes()[0] as u64 % 11;
             sleep(options.poll_interval + Duration::from_millis(jitter)).await;
         }

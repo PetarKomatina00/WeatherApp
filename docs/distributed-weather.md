@@ -154,10 +154,9 @@ All three services share the same built image. Manual requests through NGINX use
 the real provider unless a mock URL is explicitly configured on every replica.
 Do not use historical benchmark timings as measurements of this implementation.
 
-## Planned follow-up (requires separate approval)
+## Visualization follow-up
 
-The next proposed feature is a visualization page available only to registered
-users: show three servers, choose a load-balancing algorithm (initially round
-robin), and visualize requests moving to a selected backend. Decide explicitly
-whether events represent real requests or a labeled simulation before designing
-its API. Benchmarks follow that feature; neither is part of this integration test.
+The first visualization slice is implemented on `/lab`: registered users select
+10/20/40/60 requests and inspect real single-flight events from three backends.
+See [Load Balancer Lab](load-balancer-lab.md) for setup, limits, and verification.
+Animation, histogram/timeline replay, and benchmarks require separate approval.

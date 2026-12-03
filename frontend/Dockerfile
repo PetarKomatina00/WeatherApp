@@ -21,6 +21,8 @@ RUN trunk build --release
 
 FROM nginx:alpine AS production
 
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+
 COPY --from=builder /app/frontend/dist /usr/share/nginx/html
 
 EXPOSE 80

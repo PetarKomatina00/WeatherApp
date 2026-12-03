@@ -2,3 +2,8 @@ backend/target
 frontend/target
 target
 .git
+
+# Runtime credentials belong in env_file/bind mounts, not build layers.
+**/.env
+**/.env.*
+!**/.env.example

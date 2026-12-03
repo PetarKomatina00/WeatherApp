@@ -20,6 +20,8 @@ pub mod auth0_routes;
 pub mod benchmark;
 pub mod config_cors;
 mod instance;
+mod lab;
+mod lab_auth;
 pub mod jwt;
 pub mod mock;
 pub mod models;
@@ -46,6 +48,8 @@ async fn main() -> Result<(), rocket::Error> {
     let cors: rocket_cors::Cors = config_cors::cors::cors().expect("Cannot create CORS");
     let rocket = rocket::build()
         .attach(cors)
+        .attach(lab::LabHeaders)
+        .manage(lab::state_from_env())
         .attach(OAuth2::<auth0_routes::auth0::Auth0>::fairing("auth0"))
         .attach(DbConnection::fairing())
         .attach(api_logs_repository::ApiLogger)
@@ -62,6 +66,7 @@ async fn main() -> Result<(), rocket::Error> {
             "/backend",
             routes![
                 rocket_routes::weather_route::get_weather_api,
+                lab::session, lab::create_run, lab::run_request, lab::events,
                 rocket_routes::routing_route::car_route,
                 api_logs_route::get_api_logs,
                 jwt::jwt_routes::get_user_claim,

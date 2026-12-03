@@ -63,6 +63,8 @@ impl RedisLease {
             .await
             .map_err(|error| format!("Failed to get Redis connection: {error}"))?;
 
+        // Ownership belongs to this acquisition, not permanently to a server.
+        // After expiry, the same city may have a new owner with a different token.
         let token = Uuid::new_v4().to_string();
 
         //NX: Only set the key if it does not already exist.
@@ -88,6 +90,8 @@ impl RedisLease {
             .await
             .map_err(|error| format!("Failed to get Redis connection: {error}"))?;
 
+        // Compare-and-delete must be atomic. Separate GET and DEL commands could
+        // delete a replacement owner's lease if ours expires between commands.
         let script = redis::Script::new(
             r#"
             if redis.call("GET", KEYS[1]) == ARGV[1] then

@@ -4,3 +4,4 @@ pub mod weather_test;
 pub mod redis_lease_test;
 
 pub mod distributed_weather_test;
+pub mod lab_test;
