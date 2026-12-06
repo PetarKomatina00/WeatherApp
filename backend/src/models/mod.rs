@@ -72,7 +72,7 @@ pub struct VecJsonWebKey {
     pub jwk_vec: Vec<JsonWebKey>,
 }
 
-#[derive(Debug, Deserialize, Serialize, Default)]
+#[derive(Clone, Debug, Deserialize, Serialize, Default)]
 pub struct Claims {
     pub sub: String,
     iss: String,
@@ -80,9 +80,15 @@ pub struct Claims {
     exp: usize,
     iat: usize,
     scope: Option<String>,
-    #[serde(rename = "https://rust-weather-api.com/roles")]
+    #[serde(default, rename = "https://rust-weather-api.com/roles")]
     user_type: Vec<String>,
     permissions: Option<Vec<String>>,
+}
+
+impl Claims {
+    pub fn is_admin(&self) -> bool {
+        self.user_type.iter().any(|role| role == "admin")
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Default)]

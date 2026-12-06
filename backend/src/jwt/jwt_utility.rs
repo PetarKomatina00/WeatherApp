@@ -1,70 +1,78 @@
-use std::{collections::HashSet, env};
+use std::{env, time::Duration};
 
 use crate::models::{Claims, JsonWebKey, Profile, TokenRequest, VecJsonWebKey};
 use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
 
 pub async fn validate_token(access_token: &str) -> Result<Claims, String> {
-    //println!("Validation started");
-    //println!("Access token from validate_token: {}", access_token);
-    //println!("Token is: {}", token);
-    dotenv::dotenv().ok();
-    let kid: String = decode_header(&access_token)
-        .expect("Could not decode header")
+    let header = decode_header(access_token).map_err(|_| "Invalid access token")?;
+    if header.alg != Algorithm::RS256 {
+        return Err("Invalid signing algorithm".into());
+    }
+    let kid = header
         .kid
-        .expect("Could not get KID");
-    //println!("KID is: {}", kid);
+        .filter(|kid| !kid.is_empty() && kid.len() <= 256)
+        .ok_or("Invalid signing key identifier")?;
+    dotenv::dotenv().ok();
+    let domain = env::var("AUTH0_DOMAIN").map_err(|_| "Authentication is not configured")?;
+    let audience = env::var("AUDIENCE").map_err(|_| "Authentication is not configured")?;
+    let json_web_key = get_concrete_web_key(&domain, &kid).await?;
+    let key = DecodingKey::from_rsa_components(&json_web_key.n, &json_web_key.e)
+        .map_err(|_| "Invalid authentication key")?;
+    validate_token_with_key(access_token, &key, &domain, &audience)
+}
 
-    let json_web_key: JsonWebKey = get_concrete_web_key(kid)
-        .await
-        .expect("Failed to get concrete web key");
-    //println!("JSON WEB KEY IS: {:?}", json_web_key);
-
-    let public_key = DecodingKey::from_rsa_components(&json_web_key.n, &json_web_key.e)
-        .expect("Trouble creating a RSA DecoingKey");
+/// Signature and claims validation is identical for Auth0 keys and local RSA fixtures.
+pub(crate) fn validate_token_with_key(
+    token: &str,
+    key: &DecodingKey,
+    domain: &str,
+    audience: &str,
+) -> Result<Claims, String> {
     let mut validation = Validation::new(Algorithm::RS256);
-
-    let audience = env::var("AUDIENCE").expect("Cannot get auth0 audience");
-    let _audience_url = format!("https://{}", audience);
-    //println!("audience: {}", audience_url);
     validation.set_audience(&[audience]);
-
-    let auth0_domain = env::var("AUTH0_DOMAIN").expect("Cannot get auth0 DOMAIN");
-    let iss: HashSet<String> = HashSet::from([format!("https://{}/", auth0_domain)]);
-    //println!("audience: {:?}", iss);
-    validation.iss = Some(iss);
-    //println!("Validaton: {:?}", validation);
-    let claims: Claims = decode::<Claims>(access_token, &public_key, &validation)
-        .expect("Error validating JWT")
+    validation.set_issuer(&[format!("https://{domain}/")]);
+    validation.set_required_spec_claims(&["exp", "sub", "iss", "aud"]);
+    validation.leeway = 0;
+    let claims = decode::<Claims>(token, key, &validation)
+        .map_err(|_| "Invalid access token")?
         .claims;
-
-    //println!("CLaims {:?}", claims);
-    // TODO()
-    // Give the concrete custom claims inside the payload.
+    if claims.sub.trim().is_empty() {
+        return Err("Invalid token subject".into());
+    }
     Ok(claims)
 }
 
-// KID represents what public keys are used during encryption.
-// AUTH0 has a well known JSON set of (n,e)
-// See the url link below of what the jsonwebkeys are
-async fn get_concrete_web_key(kid: String) -> Option<JsonWebKey> {
-    dotenv::dotenv().ok();
-    let tenant = env::var("AUTH0_DOMAIN").expect("Cannot get Tenant");
-    //println!("Tenant: {}", tenant);
-    let url = format!("https://{}/.well-known/jwks.json", tenant);
-
-    let jwks_vec: VecJsonWebKey = reqwest::get(url)
+async fn get_concrete_web_key(domain: &str, kid: &str) -> Result<JsonWebKey, String> {
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(2))
+        .timeout(Duration::from_secs(5))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| "Authentication unavailable")?;
+    let mut response = client
+        .get(format!("https://{domain}/.well-known/jwks.json"))
+        .send()
         .await
-        .expect("Error getting JSON WEB TOKENS")
-        .json::<VecJsonWebKey>()
+        .map_err(|_| "Authentication unavailable")?
+        .error_for_status()
+        .map_err(|_| "Authentication unavailable")?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .expect("Could Convert Well-Known JWKS");
-
-    for jwk in jwks_vec.jwk_vec {
-        if jwk.kid == kid {
-            return Some(jwk);
+        .map_err(|_| "Authentication unavailable")?
+    {
+        if bytes.len() + chunk.len() > 65_536 {
+            return Err("Authentication keys too large".into());
         }
+        bytes.extend_from_slice(&chunk);
     }
-    None
+    let keys: VecJsonWebKey =
+        serde_json::from_slice(&bytes).map_err(|_| "Invalid authentication keys")?;
+    keys.jwk_vec
+        .into_iter()
+        .find(|key| key.kid == kid)
+        .ok_or("Unknown signing key".into())
 }
 
 pub async fn get_access_token(_decoded_jwe: &str) -> Result<String, String> {
