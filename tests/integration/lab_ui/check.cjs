@@ -8,6 +8,7 @@ const path = require('node:path');
 const root = path.resolve(process.argv[2] || 'frontend/dist');
 let authorized = false, broken = false, run, events = [], streams = [], requests = 0;
 let chatPayload, chatFails = false;
+let logoutCalls=0, logoutFails=true;
 let creates = 0, warm = false, leaders = new Map(), sameLeader = false, failures = false;
 function append(request_id, kind) {
   const event = {sequence:events.length+1,at_ms:events.length*5,request_id,instance:`backend-${sameLeader?2:(request_id-1)%3+1}`,kind};
@@ -20,6 +21,14 @@ const server = http.createServer((req,res)=>{
   if(url.pathname==='/config.json') return json(res,200,{backend_url:'/backend'});
   if(url.pathname==='/backend/whoami') return json(res,200,{name:'Test user',sub:'test',email:'test@example.invalid',family_name:'User',given_name:'Test',email_verified:true});
   if(url.pathname==='/backend/get/user/claim') return json(res,403,{});
+  if(url.pathname==='/backend/auth0/logout') {
+    assert.equal(req.method,'POST','Logout must never mutate session through GET');
+    assert.equal(req.headers['x-weather-request'],'1');
+    assert.equal(req.headers.origin,`http://127.0.0.1:${server.address().port}`);
+    logoutCalls++;
+    setTimeout(()=>json(res,logoutFails?503:200,logoutFails?{}:{redirect_url:`http://127.0.0.1:${server.address().port}/`}),200);
+    return;
+  }
   if(url.pathname==='/backend/ask-claude') {
     let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
       chatPayload=JSON.parse(body);
@@ -120,6 +129,14 @@ const server = http.createServer((req,res)=>{
     assert.equal(await panel.locator('.claude-answer').count(),0,'A previous answer must not answer a failed question');
     chatFails=false;
     await page.setViewportSize({width:1360,height:980});
+    await page.getByRole('button',{name:'Log out',exact:true}).click();
+    await page.getByRole('button',{name:'Logging out…',exact:true}).waitFor();
+    await page.getByText('Could not complete sign-in or sign-out. Please try again.',{exact:true}).waitFor();
+    assert.equal(logoutCalls,1);
+    assert.equal(await page.getByRole('button',{name:'Log out',exact:true}).isEnabled(),true);
+    logoutFails=false;
+    await Promise.all([page.waitForNavigation(),page.getByRole('button',{name:'Log out',exact:true}).click()]);
+    assert.equal(logoutCalls,2);
     await page.goto(origin+'/lab');
     const algorithm=page.getByRole('combobox',{name:'Algorithm',exact:true});
     const beforeControls=await page.locator('.lab-controls').boundingBox();
@@ -205,7 +222,7 @@ const server = http.createServer((req,res)=>{
     await page.getByText(/Telemetry interrupted or timed out/).waitFor();
     assert.equal(await page.getByRole('button',{name:'Run experiment',exact:true}).isEnabled(),true);
     assert.equal(errors.length,0,errors.join('\n'));
-    console.log('PASS: floating Claude chat, draft/answer retention, MCP payload, Markdown, loading guard, Enter/Escape and mobile bounds; leader city lists including two cities on one server, stable desktop/mobile controls, red rows for server and HTTP failures including missing telemetry; algorithm selection and unimplemented guard, actual provider leader highlighting and reset, single navigation link, private page, one final row per request, 1/2/3 cities with 20/30/20 per city, cold and warm cache, stable city labels, mobile layout, interrupted stream recovery');
+    console.log('PASS: protected POST logout with exact browser Origin, custom header, error/retry and redirect; floating Claude chat, draft/answer retention, MCP payload, Markdown, loading guard, Enter/Escape and mobile bounds; leader city lists including two cities on one server, stable desktop/mobile controls, red rows for server and HTTP failures including missing telemetry; algorithm selection and unimplemented guard, actual provider leader highlighting and reset, single navigation link, private page, one final row per request, 1/2/3 cities with 20/30/20 per city, cold and warm cache, stable city labels, mobile layout, interrupted stream recovery');
   } finally {
     if(browser) await browser.close();
     server.closeAllConnections();await new Promise(resolve=>server.close(resolve));

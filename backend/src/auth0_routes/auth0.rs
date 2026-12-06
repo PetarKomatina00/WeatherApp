@@ -1,101 +1,70 @@
-use std::env;
-
+use crate::web_security::{BrowserWrite, WebSecurity};
 use rocket::{
-    http::{Cookie, CookieJar, SameSite, Status},
+    http::{CookieJar, Status},
     response::Redirect,
     serde::json::Json,
+    State,
 };
 use rocket_oauth2::{OAuth2, TokenResponse};
 pub struct Auth0;
 
 #[get("/login")]
-pub fn login(oauth2: OAuth2<Auth0>, jar: &CookieJar<'_>) -> Redirect {
-    //println!("Login: {:?}", jar);
-    println!("Logged in");
-    dotenv::dotenv().ok();
-    //("prompt", "login"),
-    let audience = env::var("AUDIENCE").expect("Could not get Audience");
-    let ouath = oauth2
+pub fn login(
+    oauth2: OAuth2<Auth0>,
+    jar: &CookieJar<'_>,
+    config: &State<WebSecurity>,
+) -> Result<Redirect, Status> {
+    let redirect = oauth2
         .get_redirect_extras(
             jar,
             &["openid", "profile", "email"],
             &[
                 ("prompt", "login"),
                 ("screen_hint", "signup"),
-                ("audience", &audience),
+                ("audience", &config.audience),
             ],
         )
-        .unwrap();
-    //println!("{:?}", ouath);
-    ouath
+        .map_err(|_| Status::ServiceUnavailable)?;
+    // The library creates/verifies state; apply explicit proxy-aware cookie policy.
+    let state = jar
+        .get_pending("rocket_oauth2_state")
+        .ok_or(Status::ServiceUnavailable)?;
+    config.set_cookie(jar, "rocket_oauth2_state", state.value().to_owned(), 600);
+    Ok(redirect)
 }
 
-#[get("/callback?<code>&<state>")]
+#[get("/callback")]
 pub fn callback(
-    code: String,
-    state: String,
     token: TokenResponse<Auth0>,
     jar: &CookieJar<'_>,
-) -> Result<Redirect, String> {
-    println!("Callback: {:?}", jar);
-    println!("Code from callback: {}", code);
-    println!("Token from callback: {}", token.access_token());
-    println!("=== CALLBACK ENTERED ===");
-
-    jar.add_private(
-        Cookie::build(("access_token", token.access_token().to_owned()))
-            .path("/")
-            .secure(false)
-            .same_site(SameSite::Lax)
-            .build(),
+    config: &State<WebSecurity>,
+) -> Redirect {
+    // TokenResponse verifies OAuth state and exchanges the code before we run.
+    // Never print the request URI, code, token, or cookie jar.
+    config.set_cookie(
+        jar,
+        "access_token",
+        token.access_token().to_owned(),
+        token.expires_in().unwrap_or(3600),
     );
-    jar.add(
-        Cookie::build(("test_cookie", "hello"))
-            .path("/")
-            .secure(false)
-            .same_site(SameSite::Lax)
-            .build(),
-    );
-    println!("=== ACCESS TOKEN COOKIE ADDED ===");
-    //println!("Callback222: {:?}", jar);
-
-    let frontend_kuber_url = env::var("FRONTEND_KUBER_URL").expect("Could not get frontend url");
-    let frontend_dev_url = env::var("FRONTEND_URL").expect("Could not get frontend dev url");
-    Ok(Redirect::to(frontend_dev_url))
-}
-#[get("/api/token")]
-pub fn api_token(jar: &CookieJar<'_>) -> Result<Json<String>, Status> {
-    //println!("{:?}", jar);
-    let token = jar
-        .get_private("access_token")
-        .map(|c| c.value().to_string())
-        .ok_or(Status::Unauthorized)?;
-
-    //println!("Token: {:?}", token);
-
-    //let decoded = decode_only(&token).expect("Failed to decode JWT");
-
-    //println!("Decoded: {:?}", decoded);
-    Ok(Json(token))
+    Redirect::to(config.frontend_url.clone())
 }
 
-#[get("/logout")]
-pub fn logout(jar: &CookieJar<'_>) -> Redirect {
-    dotenv::dotenv().ok();
+#[derive(rocket::serde::Serialize)]
+#[serde(crate = "rocket::serde")]
+pub struct LogoutResponse {
+    pub redirect_url: String,
+}
 
-    //println!("Removing cookie");
-    jar.remove_private(Cookie::from("access_token"));
-    //println!("Cookie removed");
-    let auth0_domain = env::var("AUTH0_DOMAIN").expect("Cannot get auth0 domain");
-    let client_id = env::var("CLIENT_ID").expect("Cannot get CLIENT ID");
-    dotenv::dotenv().ok();
-    let FRONTEND_KUBER_URL = env::var("FRONTEND_KUBER_URL").expect("Could not get frontend url");
-    let frontend_dev_url = env::var("FRONTEND_URL").expect("Could not get frontend dev url");
-    let return_to = format!("{}", frontend_dev_url);
-    let url = format!(
-        "https://{}/v2/logout?client_id={}&returnTo={}",
-        auth0_domain, client_id, return_to
-    );
-
-    Redirect::to(url)
+#[post("/logout")]
+pub fn logout(
+    _write: BrowserWrite,
+    jar: &CookieJar<'_>,
+    config: &State<WebSecurity>,
+) -> Json<LogoutResponse> {
+    config.clear_session(jar);
+    // The frontend navigates after the protected POST, avoiding cross-origin fetch redirects.
+    Json(LogoutResponse {
+        redirect_url: config.logout_url().to_owned(),
+    })
 }

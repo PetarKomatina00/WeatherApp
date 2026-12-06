@@ -232,10 +232,10 @@ pub struct LabWrite;
 impl<'r> FromRequest<'r> for LabWrite {
     type Error = ();
     async fn from_request(req: &'r Request<'_>) -> Outcome<Self, ()> {
-        if req.headers().get_one("X-Lab-Request") == Some("1") {
-            Outcome::Success(Self)
-        } else {
-            Outcome::Error((Status::Forbidden, ()))
+        match req.guard::<crate::web_security::BrowserWrite>().await {
+            Outcome::Success(_) => Outcome::Success(Self),
+            Outcome::Error(error) => Outcome::Error(error),
+            Outcome::Forward(status) => Outcome::Error((status, ())),
         }
     }
 }

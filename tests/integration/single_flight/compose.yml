@@ -5,6 +5,12 @@ x-backend: &backend
     dockerfile: backend/Dockerfile
     target: production
   environment: &backend-environment
+    SECURITY_MODE: development
+    PUBLIC_FRONTEND_URL: http://localhost:8001
+    PUBLIC_BACKEND_URL: http://localhost:8000/backend
+    AUTH0_DOMAIN: tenant.auth0.com
+    CLIENT_ID: integration-test-only
+    AUDIENCE: integration-test-api
     ROCKET_DATABASES: '{postgres={url="postgres://postgres:test-only@postgres:5432/weather_test",pool_size=4}}'
     DATABASE_URL: postgres://postgres:test-only@postgres:5432/weather_test
     REDIS_URL: redis://redis:6379/

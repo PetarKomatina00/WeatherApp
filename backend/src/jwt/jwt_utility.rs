@@ -118,7 +118,6 @@ pub async fn get_access_token(_decoded_jwe: &str) -> Result<String, String> {
     let response = request.send().await.expect("Could not send HTTP");
 
     println!("Response  Status: {:?}", &response.status());
-    println!("Body: {:?}", &response.text().await.unwrap());
 
     //let token_response: TokenResponse = response.json().await.expect("Trouble converting Token Response");
     //println!("Access Token: {:?}", token_response.access_token);

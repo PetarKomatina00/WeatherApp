@@ -9,10 +9,7 @@ use utoipa::OpenApi;
 
 use utoipa_swagger_ui::SwaggerUi;
 
-use crate::{
-    mock::fake_endpoint,
-    repositories::claude_repository::ClaudeRepository,
-};
+use crate::{mock::fake_endpoint, repositories::claude_repository::ClaudeRepository};
 #[macro_use]
 extern crate rocket;
 
@@ -20,9 +17,9 @@ pub mod auth0_routes;
 pub mod benchmark;
 pub mod config_cors;
 mod instance;
+pub mod jwt;
 mod lab;
 mod lab_auth;
-pub mod jwt;
 pub mod mock;
 pub mod models;
 pub mod redis_utility;
@@ -32,6 +29,7 @@ mod schema;
 pub mod swagger;
 #[cfg(test)]
 pub mod tests;
+mod web_security;
 
 #[database("postgres")]
 pub struct DbConnection(PgConnection);
@@ -45,8 +43,26 @@ pub fn establish_connection() -> PgConnection {
 #[rocket::main]
 async fn main() -> Result<(), rocket::Error> {
     let _city_name = String::from("Barcelona");
-    let cors: rocket_cors::Cors = config_cors::cors::cors().expect("Cannot create CORS");
-    let rocket = rocket::build()
+    dotenv::dotenv().ok();
+    let security =
+        web_security::WebSecurity::from_env().expect("Invalid browser security configuration");
+    let cors = config_cors::cors::cors(&security).expect("Cannot create CORS");
+    // Rocket request logs include callback query strings; do not log credentials.
+    let figment = rocket::Config::figment()
+        .merge(("log_level", "critical"))
+        .merge(("oauth.auth0.redirect_uri", security.callback_url()))
+        .merge((
+            "oauth.auth0.auth_uri",
+            format!("https://{}/authorize", security.auth0_domain),
+        ))
+        .merge((
+            "oauth.auth0.token_uri",
+            format!("https://{}/oauth/token", security.auth0_domain),
+        ))
+        .merge(("oauth.auth0.client_id", security.client_id.clone()));
+    let rocket = rocket::custom(figment)
+        .manage(security)
+        .attach(web_security::SecurityHeaders)
         .attach(cors)
         .attach(lab::LabHeaders)
         .manage(lab::state_from_env())
@@ -66,7 +82,10 @@ async fn main() -> Result<(), rocket::Error> {
             "/backend",
             routes![
                 rocket_routes::weather_route::get_weather_api,
-                lab::session, lab::create_run, lab::run_request, lab::events,
+                lab::session,
+                lab::create_run,
+                lab::run_request,
+                lab::events,
                 rocket_routes::routing_route::car_route,
                 api_logs_route::get_api_logs,
                 jwt::jwt_routes::get_user_claim,
@@ -92,8 +111,7 @@ async fn main() -> Result<(), rocket::Error> {
             routes![
                 auth0_routes::auth0::login,
                 auth0_routes::auth0::logout,
-                auth0_routes::auth0::callback,
-                auth0_routes::auth0::api_token
+                auth0_routes::auth0::callback
             ],
         )
         .launch()

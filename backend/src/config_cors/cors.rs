@@ -2,17 +2,16 @@ use rocket::http::Method;
 use rocket_cors::{AllowedHeaders, AllowedOrigins};
 use std::error::Error;
 
-pub fn cors() -> Result<rocket_cors::Cors, Box<dyn Error>> {
-    dotenv::dotenv().ok();
-    //let host_url = env::var("FRONTEND_URL").expect("Cannot get HOST URL");
-    let allowed_origins = AllowedOrigins::some_exact(&[
-        "http://127.0.0.1:8001",
-        "http://localhost:8001",
-        "https://127.0.0.1:8001",
-        "https://localhost:8001",
-        "http://weatherapp.test",
-        "https://weatherapp.test",
-    ]);
+pub fn cors(
+    config: &crate::web_security::WebSecurity,
+) -> Result<rocket_cors::Cors, Box<dyn Error>> {
+    let allowed_origins = AllowedOrigins::some_exact(
+        &config
+            .allowed_origins
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+    );
     let cors: rocket_cors::Cors = rocket_cors::CorsOptions {
         allowed_origins,
         allowed_methods: vec![
@@ -25,7 +24,13 @@ pub fn cors() -> Result<rocket_cors::Cors, Box<dyn Error>> {
         .into_iter()
         .map(From::from)
         .collect(),
-        allowed_headers: AllowedHeaders::some(&["Authorization", "Accept", "Content-Type", "X-Lab-Request"]),
+        allowed_headers: AllowedHeaders::some(&[
+            "Authorization",
+            "Accept",
+            "Content-Type",
+            "X-Lab-Request",
+            "X-Weather-Request",
+        ]),
         expose_headers: ["X-Backend-Instance".to_owned()].into_iter().collect(),
         allow_credentials: true,
         ..Default::default()

@@ -82,13 +82,11 @@ pub async fn fetch_access_token() -> Result<(), String> {
         ]);
     let response = request.send().await.expect("Could not send HTTP");
 
-    println!("Response : {:?}", response);
 
-    let body = response
+    let _body = response
         .json::<TokenResponse>()
         .await
         .expect("Cannot convert");
-    println!("Body : {:?}", body);
     Ok(())
 }
 
@@ -103,7 +101,6 @@ pub async fn fetch_auth0_userinfo(access_token: &str) -> Result<UserInfo, String
         "application/json".parse().expect("Could not parse http"),
     );
 
-    println!("Headers: {:?}", headers);
 
     let request = client
         .request(
@@ -113,13 +110,11 @@ pub async fn fetch_auth0_userinfo(access_token: &str) -> Result<UserInfo, String
         .bearer_auth(access_token);
     let response = request.send().await.expect("Could not send HTTP");
 
-    println!("Response : {:?}", response);
     let body = response
         .json::<UserInfo>()
         .await
         .expect("Could get BODY from response");
 
-    println!("Body is: {:?}", body);
     Ok(body)
 }
 
