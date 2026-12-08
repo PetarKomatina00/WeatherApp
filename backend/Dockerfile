@@ -25,6 +25,7 @@ RUN set -eu; \
 
 COPY backend/ ./backend
 COPY shared/ ./shared
+COPY config/Rocket.production.toml ./backend/Rocket.toml
 
 WORKDIR /app/backend
 
@@ -64,7 +65,7 @@ RUN apt-get update && \
 WORKDIR /app
 
 COPY --from=builder /app/backend/target/release/backend /app/backend
-COPY backend/Rocket.toml /app/Rocket.toml
+COPY config/Rocket.production.toml /app/Rocket.toml
 
 EXPOSE 8000
 

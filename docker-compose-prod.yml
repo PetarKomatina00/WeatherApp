@@ -10,9 +10,11 @@ x-backend: &backend
     SECURITY_MODE: production
     PUBLIC_FRONTEND_URL: https://localhost
     PUBLIC_BACKEND_URL: https://localhost/backend
+    CLIENT_SECRET: ${CLIENT_SECRET:?Set CLIENT_SECRET in the production runtime env file}
+    ROCKET_SECRET_KEY: ${ROCKET_SECRET_KEY:?Set a shared ROCKET_SECRET_KEY}
     PYTHON_API_URL: http://python_claude:8002
-    ROCKET_DATABASES: '{postgres={url="postgres://postgres:password@postgres:5432/weather_app_db",pool_size=8}}'
-    DATABASE_URL: postgres://postgres:password@postgres:5432/weather_app_db
+    ROCKET_DATABASES: '{postgres={url="${DATABASE_URL:?Set the existing database URL with Docker hostname postgres}",pool_size=8}}'
+    DATABASE_URL: ${DATABASE_URL:?Set the existing database URL with Docker hostname postgres}
     REDIS_URL: redis://redis:6379/
     REDIS_URL_DEV: redis://redis:6379/
   depends_on:
@@ -66,7 +68,7 @@ services:
       dockerfile: backend/Dockerfile
       target: migrate
     environment:
-      DATABASE_URL: postgres://postgres:password@postgres:5432/weather_app_db
+      DATABASE_URL: ${DATABASE_URL:?Set the existing database URL with Docker hostname postgres}
     depends_on:
       postgres:
         condition: service_healthy
@@ -103,7 +105,7 @@ services:
       retries: 10
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=password 
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set the existing PostgreSQL password}
       - POSTGRES_DB=weather_app_db
     volumes:
       - postgres_data:/var/lib/postgresql/data

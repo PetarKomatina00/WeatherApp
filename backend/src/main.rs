@@ -59,7 +59,11 @@ async fn main() -> Result<(), rocket::Error> {
             "oauth.auth0.token_uri",
             format!("https://{}/oauth/token", security.auth0_domain),
         ))
-        .merge(("oauth.auth0.client_id", security.client_id.clone()));
+        .merge(("oauth.auth0.client_id", security.client_id.clone()))
+        .merge((
+            "oauth.auth0.client_secret",
+            env::var("CLIENT_SECRET").expect("CLIENT_SECRET must be set at runtime"),
+        ));
     let rocket = rocket::custom(figment)
         .manage(security)
         .attach(web_security::SecurityHeaders)
