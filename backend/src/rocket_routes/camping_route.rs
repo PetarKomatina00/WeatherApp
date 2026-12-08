@@ -12,45 +12,10 @@ type Failure = Custom<Json<serde_json::Value>>;
 fn failure(status: Status, message: &str) -> Failure {
     Custom(status, Json(serde_json::json!({"error":message})))
 }
-/// Representative city centers, not municipal boundaries. Offline discovery catalog.
+/// GeoNames city and municipal/district seats; source/license in backend/data/README.md.
 pub fn cities() -> Vec<CampingCity> {
-    [
-        ("beograd", "Beograd", 44.8125, 20.4612),
-        ("novi-sad", "Novi Sad", 45.2671, 19.8335),
-        ("nis", "Niš", 43.3209, 21.8958),
-        ("kragujevac", "Kragujevac", 44.0128, 20.9114),
-        ("subotica", "Subotica", 46.1005, 19.6651),
-        ("zrenjanin", "Zrenjanin", 45.3816, 20.3686),
-        ("sombor", "Sombor", 45.7742, 19.1122),
-        ("sremska-mitrovica", "Sremska Mitrovica", 44.9764, 19.6122),
-        ("pancevo", "Pančevo", 44.8709, 20.6470),
-        ("vrsac", "Vršac", 45.1167, 21.3036),
-        ("sabac", "Šabac", 44.7467, 19.6900),
-        ("valjevo", "Valjevo", 44.2751, 19.8982),
-        ("loznica", "Loznica", 44.5333, 19.2258),
-        ("uzice", "Užice", 43.8556, 19.8425),
-        ("cacak", "Čačak", 43.8914, 20.3497),
-        ("kraljevo", "Kraljevo", 43.7238, 20.6873),
-        ("novi-pazar", "Novi Pazar", 43.1367, 20.5122),
-        ("krusevac", "Kruševac", 43.5800, 21.3339),
-        ("jagodina", "Jagodina", 43.9771, 21.2612),
-        ("pozarevac", "Požarevac", 44.6213, 21.1878),
-        ("smederevo", "Smederevo", 44.6644, 20.9276),
-        ("bor", "Bor", 44.0749, 22.0959),
-        ("zajecar", "Zaječar", 43.9036, 22.2641),
-        ("pirot", "Pirot", 43.1531, 22.5861),
-        ("leskovac", "Leskovac", 42.9981, 21.9461),
-        ("vranje", "Vranje", 42.5514, 21.9003),
-        ("prijepolje", "Prijepolje", 43.3892, 19.6487),
-    ]
-    .into_iter()
-    .map(|(id, name, latitude, longitude)| CampingCity {
-        id: id.into(),
-        name: name.into(),
-        latitude,
-        longitude,
-    })
-    .collect()
+    serde_json::from_str(include_str!("../../data/serbian-cities.json"))
+        .expect("Validated bundled city catalog")
 }
 #[derive(QueryableByName)]
 struct Today {
@@ -213,6 +178,28 @@ mod tests {
             arrival: "2026-12-08".into(),
             departure: "2026-12-09".into(),
         }
+    }
+    #[test]
+    fn city_catalog_covers_municipal_centers_with_unique_valid_coordinates() {
+        let list = cities();
+        assert!(list.len() > 150);
+        let ids: std::collections::HashSet<_> = list.iter().map(|city| city.id.as_str()).collect();
+        assert_eq!(ids.len(), list.len());
+        for city in &list {
+            assert!(!city.name.is_empty());
+            assert!((40.0..=47.0).contains(&city.latitude));
+            assert!((18.0..=24.0).contains(&city.longitude));
+        }
+        for name in [
+            "Prokuplje",
+            "Kikinda",
+            "Čajetina",
+            "Sremski Karlovci",
+            "Knjaževac",
+        ] {
+            assert!(list.iter().any(|city| city.name == name), "Missing {name}");
+        }
+        assert_eq!(list.iter().filter(|city| city.name == "Beograd").count(), 1);
     }
     #[test]
     fn validates_dates_city_and_radius() {

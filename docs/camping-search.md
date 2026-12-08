@@ -2,8 +2,8 @@
 
 ## Delivered behavior
 
-The home page now includes a Yew-mounted Leaflet planner. Choose one of 27
-supported Serbian cities, set a radius (default 25 km, range 1–200 km), and choose
+The home page now includes a Yew-mounted Leaflet planner. Choose one of 164
+cities and administrative seats, set a radius (default 25 km, range 1–200 km), and choose
 a departure date. Arrival is locked to today's date in Europe/Belgrade. Departure
 must be later than arrival. Changing a control clears old results; only the
 explicit search button sends a campsite-search request.
@@ -16,9 +16,13 @@ The catalog intentionally includes all imported records, including informal,
 basic, restricted and possible duplicate source objects. Unknown access is not
 presented as confirmed public access. No booking availability is inferred.
 
-The initial city list is a local, curated set of representative city centers in
-`camping_route::cities`; it is not a complete settlement directory, municipal
-boundary dataset, or address geocoder. Additional cities require a code update.
+The city list is an offline GeoNames catalog of cities and administrative seats,
+not a list of all villages or an address geocoder. Source and regeneration details
+are in backend/data/README.md. The form appears below the weather search.
+Radius editing never zooms inward: the map only zooms outward when necessary to
+contain the circle. Arrival remains locked to today in Europe/Belgrade and refreshes
+on window focus, every 30 seconds, and before search. The backend independently
+validates the current date.
 The radius may cross national boundaries; search uses the Serbia-imported catalog.
 
 ## Contracts and implementation
@@ -32,8 +36,8 @@ The radius may cross national boundaries; search uses the Serbia-imported catalo
 
 The backend resolves city coordinates itself, rejecting arbitrary city IDs.
 PostgreSQL computes the current date using the named Europe/Belgrade timezone,
-including DST. A page left open across midnight must be refreshed after the
-backend rejects yesterday's arrival. Search is public, read-only and does not
+including DST. A browser with an incorrect clock can still receive a date-validation error;
+refresh to obtain the server date. Search is public, read-only and does not
 call AI, weather, Overpass or geocoding providers.
 
 For the current 127-object catalog, the backend loads the small catalog through

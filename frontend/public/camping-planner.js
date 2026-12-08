@@ -25,6 +25,7 @@
         <label>Odlazak<input name="departure" type="date" required></label>
         <button type="submit" disabled>Pronađi kampove</button>
       </form>
+      <p class="camping-help">Gradovi i opštinska sedišta: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
       <p class="camping-help">Dolazak je danas, prema vremenu u Srbiji. Radijus je vazdušna udaljenost od centra grada (1–200 km). Povucite kružnu ručicu na ivici mape.</p>
       <p class="camping-status" role="status" aria-live="polite"></p>
       <div class="camping-map" aria-label="Mapa kampova i radijusa pretrage"></div>
@@ -49,7 +50,7 @@
     const label = L.tooltip({permanent:true,direction:'center',className:'camping-distance-label'}).setLatLng(circle.getLatLng()).addTo(map);
     let cities = [], current = null, radius = 25, controller = null, sequence = 0, alive = true;
     const startup = new AbortController();
-    widgets.set(host,{map,abort:()=>{alive=false;startup.abort();controller?.abort();}});
+
     const setStatus = (message, error=false) => {status.textContent=message;status.classList.toggle('camping-error',error);};
     const invalidate = () => {
       sequence++; controller?.abort(); controller=null;
@@ -65,24 +66,47 @@
       const center=circle.getLatLng(), edge=east(center,radius);
       circle.setRadius(radius*1000);handle.setLatLng(edge);centerMarker.setLatLng(center);
       line.setLatLngs([center,edge]);label.setLatLng(east(center,radius/2)).setContent(`${radius.toFixed(1)} km`);
-      if(fit) map.fitBounds(circle.getBounds(),{padding:[25,25]});
+      if(fit==='city') map.fitBounds(circle.getBounds(),{padding:[25,25],animate:false});
+      else if(fit==='expand' && !map.getBounds().contains(circle.getBounds())) {
+        map.fitBounds(circle.getBounds(),{padding:[25,25],maxZoom:map.getZoom(),animate:false});
+      }
     };
     draw();
     handle.on('drag',()=>{
       radius=Math.round(Math.min(200,Math.max(1,circle.getLatLng().distanceTo(handle.getLatLng())/1000))*10)/10;
       radiusInput.value=String(radius);invalidate();draw();
     });
+    handle.on('dragend',()=>draw('expand'));
     radiusInput.addEventListener('input',()=>{
       invalidate();
-      if(radiusInput.validity.valid){radius=Number(radiusInput.value);draw(true);}
+      if(radiusInput.validity.valid){radius=Number(radiusInput.value);draw('expand');}
     });
     cityInput.addEventListener('change',()=>{
       current=cities.find(city=>city.id===cityInput.value)||null;
-      invalidate();if(current){circle.setLatLng([current.latitude,current.longitude]);draw(true);}
+      invalidate();if(current){circle.setLatLng([current.latitude,current.longitude]);draw('city');}
     });
+    const updateDates = today => {
+      if(arrival.value===today)return;
+      arrival.value=today;
+      const next=new Date(`${today}T12:00:00Z`);next.setUTCDate(next.getUTCDate()+1);
+      departure.min=next.toISOString().slice(0,10);
+      if(!departure.value || departure.value<departure.min)departure.value=departure.min;
+      invalidate();
+    };
+    const syncToday = () => {
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Belgrade',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const part=type=>parts.find(p=>p.type===type).value;
+      updateDates(`${part('year')}-${part('month')}-${part('day')}`);
+    };
+    syncToday();
+    const dateTimer=setInterval(syncToday,30000);
+    window.addEventListener('focus',syncToday);
+    widgets.set(host,{map,abort:()=>{
+      alive=false;startup.abort();controller?.abort();clearInterval(dateTimer);window.removeEventListener('focus',syncToday);
+    }});
     departure.addEventListener('input',invalidate);
     form.addEventListener('submit',async event=>{
-      event.preventDefault();if(!current || !form.reportValidity())return;
+      event.preventDefault();syncToday();if(!current || !form.reportValidity())return;
       controller?.abort();controller=new AbortController();const version=++sequence;
       submit.disabled=true;markers.clearLayers();results.replaceChildren();setStatus('Tražimo kampove…');
       const request={city_id:current.id,radius_km:Number(radiusInput.value),arrival:arrival.value,departure:departure.value};
@@ -118,9 +142,8 @@
       .then(options=>{
         if(!alive)return;cities=options.cities;cityInput.replaceChildren();
         for(const city of cities){const option=text('option',city.name);option.value=city.id;cityInput.append(option);}
-        arrival.value=options.today;
-        const next=new Date(`${options.today}T12:00:00Z`);next.setUTCDate(next.getUTCDate()+1);
-        departure.min=next.toISOString().slice(0,10);departure.value=departure.min;
+        if(cities.some(city=>city.id==='beograd'))cityInput.value='beograd';
+        updateDates(options.today);
         cityInput.disabled=false;cityInput.dispatchEvent(new Event('change'));
       }).catch(error=>{if(alive && error.name!=='AbortError')setStatus(error.message,true);});
   };

@@ -79,6 +79,7 @@ committing completed changes and pushing them to main.
 
 City/radius discovery, dates and map/list results are implemented and verified.
 See [geographic search behavior, limits and phase verification](camping-search.md).
-The initial catalog supports 27 city centers without an external geocoder.
+The offline GeoNames catalog supplies 164 city/administrative-seat centers without
+a runtime external geocoder.
 Search currently includes all stored source objects with visible restriction labels.
 Equipment filters, scoring, weather and AI comparison remain future phases.

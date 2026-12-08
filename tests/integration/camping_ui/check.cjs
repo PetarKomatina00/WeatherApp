@@ -7,7 +7,7 @@ const path=require('node:path');
 const built=Boolean(process.argv[2]);
 const root=path.resolve(process.argv[2]||'frontend/public');
 let searches=0, mode='ok', lastRequest;
-const cities=[{id:'beograd',name:'Beograd',latitude:44.8125,longitude:20.4612},{id:'novi-sad',name:'Novi Sad',latitude:45.2671,longitude:19.8335}];
+const cities=JSON.parse(fs.readFileSync(path.resolve('backend/data/serbian-cities.json'),'utf8'));
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const json=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(body));};
@@ -36,16 +36,27 @@ const server=http.createServer((req,res)=>{
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:1000}});
+  await page.clock.install({time:new Date('2026-12-08T12:00:00Z')});
   const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.message);});
   // No automated tile traffic to community servers.
   await page.route('https://tile.openstreetmap.org/**',route=>route.abort());
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(()=>!document.querySelector('[name=city]').disabled,{},{timeout:10000}).catch(async error=>{console.error(await page.locator('body').innerText());throw error;});
   assert.equal(searches,0);
+  assert.equal(await page.locator('[name=city] option').count(),cities.length);
+  if(built)assert.ok(await page.evaluate(()=>Boolean(document.querySelector('.background-image-section').compareDocumentPosition(document.querySelector('.camping-planner')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   assert.equal(await page.locator('[name=arrival]').inputValue(),'2026-12-08');
   assert.equal(await page.locator('[name=arrival]').isDisabled(),true);
   assert.equal(await page.locator('[name=departure]').inputValue(),'2026-12-09');
+  const diameter=()=>page.locator('path[fill-opacity="0.09"]').evaluate(node=>node.getBBox().width);
+  const initialDiameter=await diameter();
+  await page.locator('[name=radius]').fill('10');
+  assert.ok(Math.abs((await diameter())/initialDiameter-.4)<.04,'Shrinking radius must not zoom in');
+  await page.locator('[name=radius]').fill('200');
+  const expandedDiameter=await diameter();
+  assert.ok(expandedDiameter<initialDiameter*8*.8,'Oversize circle should zoom the map out');
   await page.locator('[name=radius]').fill('50');
+  assert.ok(Math.abs((await diameter())/expandedDiameter-.25)<.04,'Smaller radius retains zoom level');
   await page.locator('[name=city]').selectOption('novi-sad');
   await page.locator('[name=departure]').fill('2026-12-12');
   assert.equal(searches,0);
@@ -71,8 +82,12 @@ const server=http.createServer((req,res)=>{
   mode='error';await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
   await page.getByText('Kontrolisana greška pretrage',{exact:true}).waitFor();
   await page.setViewportSize({width:390,height:844});
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>window.innerWidth+1).slice(0,8).map(e=>({tag:e.tagName,class:e.className,right:e.getBoundingClientRect().right})))));
   await page.screenshot({path:'/tmp/weather-camping-mobile.png',fullPage:true});
+  await page.clock.setSystemTime(new Date('2026-12-09T12:00:00Z'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  assert.equal(await page.locator('[name=arrival]').inputValue(),'2026-12-09');
+  assert.equal(await page.locator('[name=departure]').getAttribute('min'),'2026-12-10');
   await page.evaluate(()=>unmountCampingPlanner(document.querySelector('.camping-planner')));
   assert.equal(await page.locator('.leaflet-container').count(),0);
   assert.deepEqual(errors,[]);

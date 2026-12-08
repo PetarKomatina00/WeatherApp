@@ -169,7 +169,6 @@ pub fn home() -> Html {
                 Callback::from(move |_| is_login_modal_open.set(false))
             }/>
         }
-        <crate::components::camping_planner::CampingPlanner />
         <div class="background-image-section">
             if *is_loading_handle{
 
@@ -188,6 +187,8 @@ pub fn home() -> Html {
             // <LoginButton/>
         </div>
 
+
+        <crate::components::camping_planner::CampingPlanner />
 
         if *is_logged_in{
             <ChatWindow weather_data = {(*weather_data).clone()}/>

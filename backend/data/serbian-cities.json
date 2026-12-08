@@ -1,0 +1,1314 @@
+[
+  {
+    "id": "geonames-793171",
+    "name": "Ada",
+    "latitude": 45.8025,
+    "longitude": 20.12583,
+    "geonames_id": "793171",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-793142",
+    "name": "Aleksandrovac",
+    "latitude": 43.45861,
+    "longitude": 21.0525,
+    "geonames_id": "793142",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-793138",
+    "name": "Aleksinac",
+    "latitude": 43.54167,
+    "longitude": 21.70778,
+    "geonames_id": "793138",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-793134",
+    "name": "Alibunar",
+    "latitude": 45.08083,
+    "longitude": 20.96583,
+    "geonames_id": "793134",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3204793",
+    "name": "Apatin",
+    "latitude": 45.6726,
+    "longitude": 18.978,
+    "geonames_id": "3204793",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-793111",
+    "name": "Aranđelovac",
+    "latitude": 44.30694,
+    "longitude": 20.56,
+    "geonames_id": "793111",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-793093",
+    "name": "Arilje",
+    "latitude": 43.75306,
+    "longitude": 20.09556,
+    "geonames_id": "793093",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3204692",
+    "name": "Bač",
+    "latitude": 45.39194,
+    "longitude": 19.23667,
+    "geonames_id": "3204692",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3204674",
+    "name": "Bačka Palanka",
+    "latitude": 45.24966,
+    "longitude": 19.39664,
+    "geonames_id": "3204674",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3204672",
+    "name": "Bačka Topola",
+    "latitude": 45.81516,
+    "longitude": 19.6318,
+    "geonames_id": "3204672",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3204665",
+    "name": "Bački Petrovac",
+    "latitude": 45.36056,
+    "longitude": 19.59167,
+    "geonames_id": "3204665",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3204623",
+    "name": "Bajina Bašta",
+    "latitude": 43.97083,
+    "longitude": 19.5675,
+    "geonames_id": "3204623",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792892",
+    "name": "Barajevo",
+    "latitude": 44.57889,
+    "longitude": 20.41583,
+    "geonames_id": "792892",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792830",
+    "name": "Batočina",
+    "latitude": 44.15361,
+    "longitude": 21.08167,
+    "geonames_id": "792830",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792814",
+    "name": "Bečej",
+    "latitude": 45.61632,
+    "longitude": 20.03331,
+    "geonames_id": "792814",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792794",
+    "name": "Bela Crkva",
+    "latitude": 44.8975,
+    "longitude": 21.41722,
+    "geonames_id": "792794",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792784",
+    "name": "Bela Palanka",
+    "latitude": 43.21833,
+    "longitude": 22.31111,
+    "geonames_id": "792784",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3204289",
+    "name": "Beočin",
+    "latitude": 45.20829,
+    "longitude": 19.72063,
+    "geonames_id": "3204289",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "beograd",
+    "name": "Beograd",
+    "latitude": 44.80401,
+    "longitude": 20.46513,
+    "geonames_id": "792680",
+    "feature_code": "PPLC"
+  },
+  {
+    "id": "geonames-792564",
+    "name": "Blace",
+    "latitude": 43.29528,
+    "longitude": 21.28583,
+    "geonames_id": "792564",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3203840",
+    "name": "Bogatić",
+    "latitude": 44.8375,
+    "longitude": 19.48056,
+    "geonames_id": "3203840",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792481",
+    "name": "Bojnik",
+    "latitude": 43.01224,
+    "longitude": 21.721,
+    "geonames_id": "792481",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792470",
+    "name": "Boljevac",
+    "latitude": 43.83028,
+    "longitude": 21.95306,
+    "geonames_id": "792470",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "bor",
+    "name": "Bor",
+    "latitude": 44.07488,
+    "longitude": 22.09591,
+    "geonames_id": "792456",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-792421",
+    "name": "Bosilegrad",
+    "latitude": 42.5011,
+    "longitude": 22.47238,
+    "geonames_id": "792421",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-792173",
+    "name": "Bujanovac",
+    "latitude": 42.45917,
+    "longitude": 21.76667,
+    "geonames_id": "792173",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "cacak",
+    "name": "Čačak",
+    "latitude": 43.89139,
+    "longitude": 20.34972,
+    "geonames_id": "792078",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-3202900",
+    "name": "Čajetina",
+    "latitude": 43.74977,
+    "longitude": 19.71273,
+    "geonames_id": "3202900",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791936",
+    "name": "Ćićevac",
+    "latitude": 43.71882,
+    "longitude": 21.44085,
+    "geonames_id": "791936",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791900",
+    "name": "Čoka",
+    "latitude": 45.9425,
+    "longitude": 20.14333,
+    "geonames_id": "791900",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791840",
+    "name": "Crna Trava",
+    "latitude": 42.80988,
+    "longitude": 22.29881,
+    "geonames_id": "791840",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791704",
+    "name": "Čukarica",
+    "latitude": 44.7825,
+    "longitude": 20.42028,
+    "geonames_id": "791704",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791678",
+    "name": "Ćuprija",
+    "latitude": 43.9275,
+    "longitude": 21.37,
+    "geonames_id": "791678",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791516",
+    "name": "Despotovac",
+    "latitude": 44.0925,
+    "longitude": 21.44694,
+    "geonames_id": "791516",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791487",
+    "name": "Dimitrovgrad",
+    "latitude": 43.01417,
+    "longitude": 22.77556,
+    "geonames_id": "791487",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-791373",
+    "name": "Doljevac",
+    "latitude": 43.19817,
+    "longitude": 21.83258,
+    "geonames_id": "791373",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-790795",
+    "name": "Gadžin Han",
+    "latitude": 43.22278,
+    "longitude": 22.03194,
+    "geonames_id": "790795",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-790560",
+    "name": "Golubac",
+    "latitude": 44.65296,
+    "longitude": 21.63199,
+    "geonames_id": "790560",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-790367",
+    "name": "Gornji Milanovac",
+    "latitude": 44.02603,
+    "longitude": 20.46152,
+    "geonames_id": "790367",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-790132",
+    "name": "Grocka",
+    "latitude": 44.67152,
+    "longitude": 20.71648,
+    "geonames_id": "790132",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3199103",
+    "name": "Irig",
+    "latitude": 45.10111,
+    "longitude": 19.85833,
+    "geonames_id": "3199103",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-789988",
+    "name": "Ivanjica",
+    "latitude": 43.58028,
+    "longitude": 20.23111,
+    "geonames_id": "789988",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "jagodina",
+    "name": "Jagodina",
+    "latitude": 43.97713,
+    "longitude": 21.26121,
+    "geonames_id": "789923",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-789600",
+    "name": "Kanjiža",
+    "latitude": 46.06667,
+    "longitude": 20.05,
+    "geonames_id": "789600",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-789518",
+    "name": "Kikinda",
+    "latitude": 45.82972,
+    "longitude": 20.46528,
+    "geonames_id": "789518",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-789485",
+    "name": "Kladovo",
+    "latitude": 44.61147,
+    "longitude": 22.60955,
+    "geonames_id": "789485",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-862831",
+    "name": "Knić",
+    "latitude": 43.92694,
+    "longitude": 20.71889,
+    "geonames_id": "862831",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-6619277",
+    "name": "Knjaževac",
+    "latitude": 43.56634,
+    "longitude": 22.25701,
+    "geonames_id": "6619277",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3197946",
+    "name": "Koceljeva",
+    "latitude": 44.47361,
+    "longitude": 19.81167,
+    "geonames_id": "3197946",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3197622",
+    "name": "Kosjerić",
+    "latitude": 43.99611,
+    "longitude": 19.90694,
+    "geonames_id": "3197622",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-789210",
+    "name": "Kostolac",
+    "latitude": 44.71356,
+    "longitude": 21.16929,
+    "geonames_id": "789210",
+    "feature_code": "PPL"
+  },
+  {
+    "id": "geonames-789178",
+    "name": "Kovačica",
+    "latitude": 45.11167,
+    "longitude": 20.62139,
+    "geonames_id": "789178",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-789168",
+    "name": "Kovin",
+    "latitude": 44.7475,
+    "longitude": 20.97611,
+    "geonames_id": "789168",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "kragujevac",
+    "name": "Kragujevac",
+    "latitude": 44.01667,
+    "longitude": 20.91667,
+    "geonames_id": "789128",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "kraljevo",
+    "name": "Kraljevo",
+    "latitude": 43.72583,
+    "longitude": 20.68944,
+    "geonames_id": "789107",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-3197111",
+    "name": "Krupanj",
+    "latitude": 44.36556,
+    "longitude": 19.36194,
+    "geonames_id": "3197111",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "krusevac",
+    "name": "Kruševac",
+    "latitude": 43.58,
+    "longitude": 21.33389,
+    "geonames_id": "788975",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-788937",
+    "name": "Kučevo",
+    "latitude": 44.4775,
+    "longitude": 21.67,
+    "geonames_id": "788937",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3196973",
+    "name": "Kula",
+    "latitude": 45.60889,
+    "longitude": 19.52639,
+    "geonames_id": "3196973",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788852",
+    "name": "Kuršumlija",
+    "latitude": 43.13826,
+    "longitude": 21.27339,
+    "geonames_id": "788852",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788812",
+    "name": "Lajkovac",
+    "latitude": 44.36944,
+    "longitude": 20.16528,
+    "geonames_id": "788812",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788792",
+    "name": "Lapovo",
+    "latitude": 44.18424,
+    "longitude": 21.09727,
+    "geonames_id": "788792",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788771",
+    "name": "Lazarevac",
+    "latitude": 44.38534,
+    "longitude": 20.2557,
+    "geonames_id": "788771",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788762",
+    "name": "Lebane",
+    "latitude": 42.92389,
+    "longitude": 21.7375,
+    "geonames_id": "788762",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "leskovac",
+    "name": "Leskovac",
+    "latitude": 42.99806,
+    "longitude": 21.94611,
+    "geonames_id": "788709",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-788584",
+    "name": "Ljig",
+    "latitude": 44.23007,
+    "longitude": 20.23819,
+    "geonames_id": "788584",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3196331",
+    "name": "Ljubovija",
+    "latitude": 44.18944,
+    "longitude": 19.37667,
+    "geonames_id": "3196331",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "loznica",
+    "name": "Loznica",
+    "latitude": 44.53118,
+    "longitude": 19.24267,
+    "geonames_id": "3196153",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788452",
+    "name": "Lučani",
+    "latitude": 43.86083,
+    "longitude": 20.13806,
+    "geonames_id": "788452",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788357",
+    "name": "Majdanpek",
+    "latitude": 44.42771,
+    "longitude": 21.94596,
+    "geonames_id": "788357",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3195707",
+    "name": "Mali Iđoš",
+    "latitude": 45.70833,
+    "longitude": 19.66528,
+    "geonames_id": "3195707",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3195591",
+    "name": "Mali Zvornik",
+    "latitude": 44.37344,
+    "longitude": 19.10651,
+    "geonames_id": "3195591",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788218",
+    "name": "Malo Crniće",
+    "latitude": 44.55611,
+    "longitude": 21.28556,
+    "geonames_id": "788218",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788057",
+    "name": "Medveđa",
+    "latitude": 42.84306,
+    "longitude": 21.58333,
+    "geonames_id": "788057",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-788026",
+    "name": "Merošina",
+    "latitude": 43.28358,
+    "longitude": 21.7204,
+    "geonames_id": "788026",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787935",
+    "name": "Mionica",
+    "latitude": 44.25194,
+    "longitude": 20.08167,
+    "geonames_id": "787935",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787893",
+    "name": "Mladenovac",
+    "latitude": 44.43861,
+    "longitude": 20.69917,
+    "geonames_id": "787893",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787718",
+    "name": "Negotin",
+    "latitude": 44.22639,
+    "longitude": 22.53083,
+    "geonames_id": "787718",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "nis",
+    "name": "Niš",
+    "latitude": 43.32472,
+    "longitude": 21.90333,
+    "geonames_id": "787657",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-834855",
+    "name": "Niška Banja",
+    "latitude": 43.29507,
+    "longitude": 22.0057,
+    "geonames_id": "834855",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787621",
+    "name": "Nova Crnja",
+    "latitude": 45.66833,
+    "longitude": 20.605,
+    "geonames_id": "787621",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3194407",
+    "name": "Nova Varoš",
+    "latitude": 43.46056,
+    "longitude": 19.81139,
+    "geonames_id": "3194407",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787610",
+    "name": "Novi Bečej",
+    "latitude": 45.59861,
+    "longitude": 20.13556,
+    "geonames_id": "787610",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787607",
+    "name": "Novi Beograd",
+    "latitude": 44.80556,
+    "longitude": 20.42417,
+    "geonames_id": "787607",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787600",
+    "name": "Novi Kneževac",
+    "latitude": 46.05,
+    "longitude": 20.1,
+    "geonames_id": "787600",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "novi-pazar",
+    "name": "Novi Pazar",
+    "latitude": 43.13667,
+    "longitude": 20.51222,
+    "geonames_id": "787595",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "novi-sad",
+    "name": "Novi Sad",
+    "latitude": 45.25167,
+    "longitude": 19.83694,
+    "geonames_id": "3194360",
+    "feature_code": "PPLA"
+  },
+  {
+    "id": "geonames-787516",
+    "name": "Obrenovac",
+    "latitude": 44.65486,
+    "longitude": 20.20017,
+    "geonames_id": "787516",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3194209",
+    "name": "Odžaci",
+    "latitude": 45.50667,
+    "longitude": 19.26111,
+    "geonames_id": "3194209",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787461",
+    "name": "Opovo",
+    "latitude": 45.05222,
+    "longitude": 20.43028,
+    "geonames_id": "787461",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3193944",
+    "name": "Osečina",
+    "latitude": 44.37306,
+    "longitude": 19.60139,
+    "geonames_id": "3193944",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-865964",
+    "name": "Palilula",
+    "latitude": 44.81167,
+    "longitude": 20.51611,
+    "geonames_id": "865964",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "pancevo",
+    "name": "Pančevo",
+    "latitude": 44.87177,
+    "longitude": 20.64167,
+    "geonames_id": "787237",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-787215",
+    "name": "Paraćin",
+    "latitude": 43.86083,
+    "longitude": 21.40778,
+    "geonames_id": "787215",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3193540",
+    "name": "Pećinci",
+    "latitude": 44.90889,
+    "longitude": 19.96639,
+    "geonames_id": "3193540",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-787078",
+    "name": "Petrovac",
+    "latitude": 44.37694,
+    "longitude": 21.41917,
+    "geonames_id": "787078",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3193406",
+    "name": "Petrovaradin",
+    "latitude": 45.24667,
+    "longitude": 19.87944,
+    "geonames_id": "3193406",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "pirot",
+    "name": "Pirot",
+    "latitude": 43.15306,
+    "longitude": 22.58611,
+    "geonames_id": "787050",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-787032",
+    "name": "Plandište",
+    "latitude": 45.22722,
+    "longitude": 21.12167,
+    "geonames_id": "787032",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "pozarevac",
+    "name": "Požarevac",
+    "latitude": 44.62133,
+    "longitude": 21.18782,
+    "geonames_id": "786827",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-786824",
+    "name": "Požega",
+    "latitude": 43.84889,
+    "longitude": 20.03632,
+    "geonames_id": "786824",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-786772",
+    "name": "Preševo",
+    "latitude": 42.30917,
+    "longitude": 21.64917,
+    "geonames_id": "786772",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3192450",
+    "name": "Priboj",
+    "latitude": 43.58306,
+    "longitude": 19.52519,
+    "geonames_id": "3192450",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "prijepolje",
+    "name": "Prijepolje",
+    "latitude": 43.38996,
+    "longitude": 19.6487,
+    "geonames_id": "3192404",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-786690",
+    "name": "Prokuplje",
+    "latitude": 43.23417,
+    "longitude": 21.58806,
+    "geonames_id": "786690",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-786624",
+    "name": "Rača",
+    "latitude": 44.22712,
+    "longitude": 20.97754,
+    "geonames_id": "786624",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-786500",
+    "name": "Rakovica",
+    "latitude": 44.74194,
+    "longitude": 20.44139,
+    "geonames_id": "786500",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-793790",
+    "name": "Raška",
+    "latitude": 43.28722,
+    "longitude": 20.61528,
+    "geonames_id": "793790",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-786390",
+    "name": "Ražanj",
+    "latitude": 43.67222,
+    "longitude": 21.54944,
+    "geonames_id": "786390",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-786358",
+    "name": "Rekovac",
+    "latitude": 43.863,
+    "longitude": 21.09345,
+    "geonames_id": "786358",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3191429",
+    "name": "Ruma",
+    "latitude": 45.00806,
+    "longitude": 19.82222,
+    "geonames_id": "3191429",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "sabac",
+    "name": "Šabac",
+    "latitude": 44.74667,
+    "longitude": 19.69,
+    "geonames_id": "3191376",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-865958",
+    "name": "Savski Venac",
+    "latitude": 44.77917,
+    "longitude": 20.45389,
+    "geonames_id": "865958",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-786035",
+    "name": "Sečanj",
+    "latitude": 45.36667,
+    "longitude": 20.77222,
+    "geonames_id": "786035",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785965",
+    "name": "Senta",
+    "latitude": 45.9275,
+    "longitude": 20.07722,
+    "geonames_id": "785965",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3190947",
+    "name": "Sevojno",
+    "latitude": 43.8496,
+    "longitude": 19.91075,
+    "geonames_id": "3190947",
+    "feature_code": "PPL"
+  },
+  {
+    "id": "geonames-3190922",
+    "name": "Šid",
+    "latitude": 45.12833,
+    "longitude": 19.22639,
+    "geonames_id": "3190922",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3190776",
+    "name": "Sjenica",
+    "latitude": 43.27306,
+    "longitude": 19.99944,
+    "geonames_id": "3190776",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "smederevo",
+    "name": "Smederevo",
+    "latitude": 44.66436,
+    "longitude": 20.92763,
+    "geonames_id": "785756",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-785753",
+    "name": "Smederevska Palanka",
+    "latitude": 44.36548,
+    "longitude": 20.95885,
+    "geonames_id": "785753",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785704",
+    "name": "Soko Banja",
+    "latitude": 43.64333,
+    "longitude": 21.87111,
+    "geonames_id": "785704",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "sombor",
+    "name": "Sombor",
+    "latitude": 45.77417,
+    "longitude": 19.11222,
+    "geonames_id": "3190342",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-785671",
+    "name": "Sopot",
+    "latitude": 44.51972,
+    "longitude": 20.57361,
+    "geonames_id": "785671",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3190169",
+    "name": "Srbobran",
+    "latitude": 45.55389,
+    "longitude": 19.80278,
+    "geonames_id": "3190169",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "sremska-mitrovica",
+    "name": "Sremska Mitrovica",
+    "latitude": 44.97639,
+    "longitude": 19.61222,
+    "geonames_id": "3190103",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-3190101",
+    "name": "Sremski Karlovci",
+    "latitude": 45.20285,
+    "longitude": 19.93373,
+    "geonames_id": "3190101",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785559",
+    "name": "Stara Pazova",
+    "latitude": 44.985,
+    "longitude": 20.16083,
+    "geonames_id": "785559",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-865971",
+    "name": "Stari Grad",
+    "latitude": 44.81789,
+    "longitude": 20.46186,
+    "geonames_id": "865971",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "subotica",
+    "name": "Subotica",
+    "latitude": 46.1,
+    "longitude": 19.66667,
+    "geonames_id": "3189595",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-785288",
+    "name": "Surčin",
+    "latitude": 44.79306,
+    "longitude": 20.28028,
+    "geonames_id": "785288",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785285",
+    "name": "Surdulica",
+    "latitude": 42.69056,
+    "longitude": 22.17083,
+    "geonames_id": "785285",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785184",
+    "name": "Svilajnac",
+    "latitude": 44.2337,
+    "longitude": 21.1967,
+    "geonames_id": "785184",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785164",
+    "name": "Svrljig",
+    "latitude": 43.41333,
+    "longitude": 22.12111,
+    "geonames_id": "785164",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3189166",
+    "name": "Temerin",
+    "latitude": 45.40861,
+    "longitude": 19.88917,
+    "geonames_id": "3189166",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785062",
+    "name": "Titel",
+    "latitude": 45.20611,
+    "longitude": 20.29444,
+    "geonames_id": "785062",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-785013",
+    "name": "Topola",
+    "latitude": 44.25417,
+    "longitude": 20.6825,
+    "geonames_id": "785013",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784946",
+    "name": "Trgovište",
+    "latitude": 42.36417,
+    "longitude": 22.0825,
+    "geonames_id": "784946",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784873",
+    "name": "Trstenik",
+    "latitude": 43.61694,
+    "longitude": 21.0025,
+    "geonames_id": "784873",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784800",
+    "name": "Tutin",
+    "latitude": 42.99028,
+    "longitude": 20.33139,
+    "geonames_id": "784800",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784795",
+    "name": "Ub",
+    "latitude": 44.45611,
+    "longitude": 20.07389,
+    "geonames_id": "784795",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "uzice",
+    "name": "Užice",
+    "latitude": 43.85861,
+    "longitude": 19.84878,
+    "geonames_id": "3188434",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "valjevo",
+    "name": "Valjevo",
+    "latitude": 44.27513,
+    "longitude": 19.89821,
+    "geonames_id": "3188402",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-784704",
+    "name": "Varvarin",
+    "latitude": 43.72397,
+    "longitude": 21.3624,
+    "geonames_id": "784704",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784630",
+    "name": "Velika Plana",
+    "latitude": 44.33389,
+    "longitude": 21.07676,
+    "geonames_id": "784630",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784535",
+    "name": "Veliko Gradište",
+    "latitude": 44.76329,
+    "longitude": 21.51646,
+    "geonames_id": "784535",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784355",
+    "name": "Vladičin Han",
+    "latitude": 42.70778,
+    "longitude": 22.06333,
+    "geonames_id": "784355",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3187548",
+    "name": "Vladimirci",
+    "latitude": 44.61472,
+    "longitude": 19.78528,
+    "geonames_id": "3187548",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784318",
+    "name": "Vlasotince",
+    "latitude": 42.96697,
+    "longitude": 22.13402,
+    "geonames_id": "784318",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-845271",
+    "name": "Voždovac",
+    "latitude": 44.77833,
+    "longitude": 20.47583,
+    "geonames_id": "845271",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784252",
+    "name": "Vračar",
+    "latitude": 44.79256,
+    "longitude": 20.47491,
+    "geonames_id": "784252",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "vranje",
+    "name": "Vranje",
+    "latitude": 42.55139,
+    "longitude": 21.90028,
+    "geonames_id": "784227",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-784222",
+    "name": "Vranjska Banja",
+    "latitude": 42.555,
+    "longitude": 21.99222,
+    "geonames_id": "784222",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-3187297",
+    "name": "Vrbas",
+    "latitude": 45.57139,
+    "longitude": 19.64083,
+    "geonames_id": "3187297",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784141",
+    "name": "Vrnjačka Banja",
+    "latitude": 43.62725,
+    "longitude": 20.89634,
+    "geonames_id": "784141",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "vrsac",
+    "name": "Vršac",
+    "latitude": 45.11667,
+    "longitude": 21.30361,
+    "geonames_id": "784136",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784068",
+    "name": "Žabalj",
+    "latitude": 45.37222,
+    "longitude": 20.06389,
+    "geonames_id": "784068",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784064",
+    "name": "Žabari",
+    "latitude": 44.35611,
+    "longitude": 21.215,
+    "geonames_id": "784064",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-784031",
+    "name": "Žagubica",
+    "latitude": 44.19685,
+    "longitude": 21.78838,
+    "geonames_id": "784031",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "zajecar",
+    "name": "Zaječar",
+    "latitude": 43.90358,
+    "longitude": 22.26405,
+    "geonames_id": "784024",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-783920",
+    "name": "Zemun",
+    "latitude": 44.8458,
+    "longitude": 20.40116,
+    "geonames_id": "783920",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-783887",
+    "name": "Žitište",
+    "latitude": 45.485,
+    "longitude": 20.54972,
+    "geonames_id": "783887",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "geonames-783880",
+    "name": "Žitorađa",
+    "latitude": 43.19,
+    "longitude": 21.71306,
+    "geonames_id": "783880",
+    "feature_code": "PPLA3"
+  },
+  {
+    "id": "zrenjanin",
+    "name": "Zrenjanin",
+    "latitude": 45.38361,
+    "longitude": 20.38194,
+    "geonames_id": "783814",
+    "feature_code": "PPLA2"
+  },
+  {
+    "id": "geonames-845667",
+    "name": "Zvezdara",
+    "latitude": 44.77465,
+    "longitude": 20.53207,
+    "geonames_id": "845667",
+    "feature_code": "PPLA3"
+  }
+]
