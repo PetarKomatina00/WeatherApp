@@ -1,6 +1,6 @@
 # Native local development
 
-Run from the repository root, without Docker:
+Run from the repository root, without Docker (Ubuntu/Debian):
 
 ```sh
 ./local-dev/start.sh
@@ -24,9 +24,30 @@ Weather requires the existing OpenWeather key. The discovery map/API itself need
 no weather or AI key. This setup runs a single backend without NGINX, HTTPS or
 round robin; the distributed lab cannot demonstrate three distinct processes.
 
-## One-time prerequisites (Ubuntu)
+## Automatic prerequisites (Ubuntu/Debian)
 
-Rust/Cargo must already be installed. Install native dependencies yourself:
+`start.sh` and `import-campsites.sh` first run `setup.sh --check`. Missing tools
+are installed automatically before launch. The standard `${CARGO_HOME:-$HOME/.cargo}/bin`
+is added to PATH, including when launching from an IDE terminal without Cargo on PATH.
+Only missing system packages are passed to apt-get; package installation uses sudo
+and may request your password in your terminal. Rust, its WASM target, Trunk
+0.21.14 and Diesel CLI 2.2 are installed as your normal user, never with sudo.
+The rustup installer is fetched over HTTPS only when Rust/Cargo is missing.
+Existing toolchains and installed CLI versions are reused.
+
+You can run installation separately, or inspect missing dependencies without writes:
+
+```sh
+./local-dev/setup.sh
+./local-dev/setup.sh --check
+```
+
+The setup script is Ubuntu/Debian-specific. Other operating systems require manual
+installation. It does not generate API/Auth0 credentials. If sudo or network access
+is blocked, it stops with that command's error; launch again in your own terminal
+with the required permissions. The launcher itself must not be run with sudo.
+
+Equivalent manual installation on Ubuntu:
 
 ```sh
 sudo apt update
@@ -34,10 +55,10 @@ sudo apt install postgresql postgresql-client redis-server libpq-dev \
   libssl-dev pkg-config build-essential python3 python3-venv
 rustup target add wasm32-unknown-unknown
 cargo install trunk --version 0.21.14 --locked
-cargo install diesel_cli --no-default-features --features postgres --locked
+cargo install diesel_cli --version '~2.2' --no-default-features --features postgres --locked
 ```
 
-Do not run the launcher with sudo. It does not install OS packages or modify
+Do not run the launcher with sudo. Only the setup step installs OS packages; the application does not modify
 system-managed databases. PostgreSQL tools are located using `pg_config --bindir`;
 set POSTGRES_BIN_DIR if multiple versions are installed. Python virtual environments
 are created under this folder on first full startup. Requirements are installed
@@ -127,8 +148,11 @@ python3 -m unittest discover -s local-dev -p 'test_*.py'
 ./local-dev/import-campsites.sh --dry-run
 ```
 
-The real export dry-run was verified with all 127 source objects. Tests exercise
+The real export dry-run was verified with all 127 source objects, including with
+a restricted PATH lacking Cargo. The missing-package installer plan is tested
+with controlled command doubles; check-only mode does not invoke sudo. Tests exercise
 safe dotenv parsing, executable symlink handling and process cleanup. Full native
-service startup and persistent import are not verified in the current environment:
-PostgreSQL server binaries and redis-server are not installed. Missing-prerequisite
-failure was checked. These scripts do not alter the Docker database or deployment.
+service startup and persistent import remain unverified: package installation is
+blocked by sandbox sudo restrictions, and outside the sandbox sudo requires the
+user password. Missing-prerequisite detection and the attempted installation were
+checked; no successful package installation is claimed. These scripts do not alter the Docker database or deployment.

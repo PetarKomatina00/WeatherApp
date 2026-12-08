@@ -51,6 +51,8 @@ def load_env(path, env):
 
 def environment():
     env = dict(os.environ)
+    cargo_bin = Path(env.get('CARGO_HOME', str(Path.home()/'.cargo')))/'bin'
+    env['PATH'] = str(cargo_bin)+os.pathsep+env.get('PATH','')
     # Existing shell exports take priority over shared project .env files.
     files = {}
     for path in [ROOT/'backend/.env', ROOT/'python_claude/.env']:
@@ -61,7 +63,7 @@ def environment():
 
 
 def tool(name, override=None, env=None):
-    candidate = (env or {}).get(override or '', '') or shutil.which(name)
+    candidate = (env or {}).get(override or '', '') or shutil.which(name, path=(env or os.environ).get('PATH'))
     if not candidate or not Path(candidate).is_file():
         raise RuntimeError(f'Missing tool: {name}. See local-dev/README.md.')
     return str(Path(candidate).absolute())

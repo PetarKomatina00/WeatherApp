@@ -14,6 +14,29 @@ spec.loader.exec_module(runner)
 
 
 class LauncherTests(unittest.TestCase):
+    def test_setup_installs_only_missing_packages_and_check_never_installs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory=Path(tmp);binary=directory/'bin';binary.mkdir()
+            log=directory/'sudo-calls'
+            scripts={
+                'dpkg-query': '#!/bin/bash\ncase "${@: -1}" in postgresql|postgresql-client|redis-server) exit 1;; *) printf "install ok installed";; esac\n',
+                'sudo': '#!/bin/bash\nprintf "%s\\n" "$*" >> "$SETUP_TEST_LOG"\n',
+                'rustup': '#!/bin/bash\necho wasm32-unknown-unknown\n',
+                'cargo': '#!/bin/bash\nexit 0\n',
+                'trunk': '#!/bin/bash\nexit 0\n',
+                'diesel': '#!/bin/bash\nexit 0\n',
+            }
+            for name,content in scripts.items():
+                executable=binary/name;executable.write_text(content);executable.chmod(0o755)
+            env=dict(os.environ,CARGO_HOME=str(directory),SETUP_TEST_LOG=str(log))
+            command=['bash',str(Path(__file__).with_name('setup.sh'))]
+            check=subprocess.run([*command,'--check'],env=env,capture_output=True,text=True)
+            self.assertEqual(check.returncode,1)
+            self.assertFalse(log.exists())
+            install=subprocess.run(command,env=env,capture_output=True,text=True)
+            self.assertEqual(install.returncode,0,install.stderr)
+            self.assertEqual(log.read_text().splitlines(),['apt-get update','apt-get install -y -- postgresql postgresql-client redis-server'])
+
     def test_dotenv_is_data_not_shell_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'.env'
