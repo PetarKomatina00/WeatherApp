@@ -62,3 +62,7 @@ frontend/dist/
 
 # Local runtime certificates and secrets
 /.runtime/
+
+# Native local development data, private logs and Python environments
+/local-dev/.state/
+/local-dev/.venv-*/

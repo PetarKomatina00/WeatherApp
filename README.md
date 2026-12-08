@@ -1,5 +1,8 @@
 # Weather Dashboard
 
+Native development without Docker: `./local-dev/start.sh`. See
+[prerequisites, configuration and standalone campsite import](local-dev/README.md).
+
 Development: `docker compose up -d` uses NGINX and three backend replicas with
 bind-mounted source and automatic recompilation/restart. See [setup and reload behavior](docs/development.md).
 
