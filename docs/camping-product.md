@@ -1,0 +1,67 @@
+# Campsite recommendations in Serbia
+
+## Direction agreed on December 8, 2026
+
+The application is moving toward campsite selection in Serbia. Origin/destination
+entry, alternative roads and route segmentation are outside the product scope.
+
+Planned user flow:
+
+1. Enter camping dates, an area/radius, owned equipment and required campsite amenities.
+2. The backend queries a PostgreSQL/PostGIS campsite catalog, applies mandatory
+   constraints and prepares comparable candidates using available weather and
+   other relevant data. Unknown amenities are not treated as confirmed matches.
+3. AI recommends a campsite from those candidates and explains the tradeoffs using
+   supplied facts. The user remains free to choose any candidate.
+4. After selection, an enrichment workflow retrieves missing or stale public
+   business information: website, phone, email and price terms. Use known official
+   websites first; search can discover candidates when a website is unknown.
+   Crawling fetches pages, and AI may extract or explain their contents. AI output
+   alone is not verified evidence.
+5. Display sources, retrieval dates, uncertainty and failures. Prices must retain
+   currency, charging basis, applicable dates and exclusions. Published prices do
+   not prove booking availability.
+
+Do not claim complete coverage of all Serbian campsites until coverage is measured.
+Do not invent missing contacts, prices or amenities. External text is untrusted;
+restrict crawling destinations and resource use before enabling enrichment.
+
+## Current delivery boundary
+
+This change removes the road-routing prototype and its frontend form, backend
+provider/state/endpoint, public schemas, shared contracts and obsolete tests.
+Weather lookup, Redis single-flight, the load balancer lab, authentication and
+existing Claude chat remain. No new campsite database, recommendation algorithm,
+AI workflow or crawler is implemented by this cleanup.
+
+Next proposed slice: inspect existing data models and agree on the campsite
+catalog schema, source provenance and a small verified Serbian seed dataset.
+Implementation, commit and push follow the user's per-change approval workflow.
+
+## Verification
+
+The API regression test preserves the weather path and excludes retired routing
+paths and schemas. The existing browser fixture suite also asserts the home page
+has no road-route heading or origin/destination fields while exercising Claude,
+authentication and the load balancer lab. These checks do not call paid providers.
+
+Verified on December 8, 2026: the new public API test failed on the old routing
+path before removal and passed after removal. Four shared tests, seven browser
+security tests, frontend WASM checking, an isolated offline Trunk release build
+and the Chromium fixture suite passed. Browser assertions confirmed the absence
+of the road-route heading and coordinate inputs. Python syntax checking of the
+updated round-robin script and `git diff --check` passed. The round-robin script
+itself was not run against the live stack. Existing compiler warnings remain.
+No database, live provider or running application deployment was changed. Commit
+and push of this cleanup await the user's explicit approval.
+
+## Phase 1 implementation
+
+The catalog migration, offline/live import command and isolated database check are
+implemented. See [catalog operation and verification](campsite-catalog.md). Live seed
+population is pending a successful Overpass response; the existing database has
+not been migrated. Approved UI defaults: locked current arrival date in
+Europe/Belgrade, selectable departure, 25 km initial radius and 200 km maximum.
+Weather uses the free five-day forecast relative to query time, covering only
+available stay dates. AI must receive all relevant backend candidate facts and
+user preferences; no AI integration is implemented in phase 1.

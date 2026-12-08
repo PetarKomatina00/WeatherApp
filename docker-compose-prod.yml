@@ -1,5 +1,6 @@
 x-backend: &backend
   image: weatherapp-backend:latest
+  pull_policy: never
   build:
     context: .
     dockerfile: backend/Dockerfile

@@ -1,0 +1,1937 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.4 2390de5a",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-08T07:10:07Z",
+    "timestamp_areas_base": "2026-12-08T06:49:46Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 389946763,
+      "lat": 44.0934586,
+      "lon": 22.009777,
+      "tags": {
+        "name": "Борско језеро",
+        "name:en": "Borsko jezero",
+        "name:sr": "Борско језеро",
+        "name:sr-Latn": "Borsko jezero",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 827013217,
+      "lat": 44.4845406,
+      "lon": 22.4572049,
+      "tags": {
+        "addr:postcode": "19323",
+        "cabins": "yes",
+        "camp_site": "serviced",
+        "caravans": "yes",
+        "check_date": "2026-08-12",
+        "email": "mirockavoda@gmail.com",
+        "fee": "yes",
+        "int_name": "Kamp „Miročka voda”",
+        "name": "Камп „Мирочка вода”",
+        "name:sr": "Камп „Мирочка вода”",
+        "name:sr-Latn": "Kamp „Miročka voda”",
+        "phone": "+381 19 801290; +381 63 471497",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "https://www.camping.rs/en/c/campsite-mirocka-voda-serbia/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1303292298,
+      "lat": 45.717314,
+      "lon": 18.9190132,
+      "tags": {
+        "email": "info@camping-apatin.net",
+        "fax": "+386 45 768 850",
+        "int_name": "Budzak",
+        "internet_access": "no",
+        "name": "Буџак",
+        "name:sr": "Буџак",
+        "name:sr-Latn": "Budžak",
+        "phone": "+386 45 741 563",
+        "tourism": "camp_site",
+        "website": "http://www.camping-apatin.net"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1395135568,
+      "lat": 44.0443503,
+      "lon": 20.0628618,
+      "tags": {
+        "abandoned:building": "restaurant",
+        "access": "no",
+        "int_name": "Ranc „Orlovo gnezdo”",
+        "name": "Ранч „Орлово гнездо”",
+        "name:sr": "Ранч „Орлово гнездо”",
+        "name:sr-Latn": "Ranč „Orlovo gnezdo”",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1918797057,
+      "lat": 44.7449069,
+      "lon": 21.1135451,
+      "tags": {
+        "bar": "yes",
+        "camp_site": "basic",
+        "caravans": "yes",
+        "name": "Camping Raj",
+        "shower": "no",
+        "survey:date": "2026-07-14",
+        "tents": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2276769087,
+      "lat": 43.0735949,
+      "lon": 22.8407278,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2276769089,
+      "lat": 43.0722234,
+      "lon": 22.8430452,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2276769090,
+      "lat": 43.0707186,
+      "lon": 22.8462853,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2306126162,
+      "lat": 43.7234634,
+      "lon": 19.8032663,
+      "tags": {
+        "name": "Iva camp",
+        "operator": "Ратко Радибратович",
+        "phone": "+381643055510",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2485115313,
+      "lat": 43.9995211,
+      "lon": 19.585315,
+      "tags": {
+        "maxtents": "10",
+        "name": "Jovanović",
+        "tourism": "camp_site",
+        "website": "https://www.camping.rs/en/c/crvica/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2493609315,
+      "lat": 44.6804222,
+      "lon": 22.403187,
+      "tags": {
+        "fee": "no",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2826108039,
+      "lat": 43.5237157,
+      "lon": 19.7431368,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2826108040,
+      "lat": 43.52279,
+      "lon": 19.7409491,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3190051867,
+      "lat": 44.219879,
+      "lon": 19.8578725,
+      "tags": {
+        "int_name": "Sareno Platno",
+        "name": "Шарено Платно",
+        "name:sr": "Шарено Платно",
+        "name:sr-Latn": "Šareno Platno",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3547896797,
+      "lat": 43.4060818,
+      "lon": 19.9053579,
+      "tags": {
+        "name": "Auto kamp Luković",
+        "name:sr": "Ауто камп Луковић",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3627101847,
+      "lat": 43.9591428,
+      "lon": 21.2653241,
+      "tags": {
+        "addr:city": "Јагодина",
+        "addr:postcode": "35000",
+        "addr:street": "Đurđevo Brdo bb",
+        "caravans": "yes",
+        "contact:instagram": "https://www.instagram.com/campsite.ruza.vetrova/",
+        "description": "It is on top of the hill called Djurdjevo brdo (Djurdjevo Hill). The camp site is surrounded by vineyards, orchards and meadows with a panoramic view of the town. The town centre is within walking distance.",
+        "drinking_water": "no",
+        "email": "ruza.vetrova.camping@gmail.com",
+        "fee": "yes",
+        "name": "Camp Ruza Vetrova",
+        "opening_hours": "Mo-Su 10:00-22:00",
+        "phone": "+381 (0)63 1686 733",
+        "power_supply": "yes",
+        "seasonal": "yes",
+        "shower": "yes",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://campingruzavetrova.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3702853134,
+      "lat": 45.7671976,
+      "lon": 19.1069362,
+      "tags": {
+        "fee": "yes",
+        "name": "Long Tour Bike Camp",
+        "phone": "+38166437172",
+        "tourism": "camp_site",
+        "website": "www.longtour.org"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4385143889,
+      "lat": 42.5073574,
+      "lon": 21.9046807,
+      "tags": {
+        "caravans": "yes",
+        "name": "Enigma camping",
+        "name:cs": "Enigma camp",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "https://www.enigmacamping.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4908145323,
+      "lat": 43.3490159,
+      "lon": 22.2025034,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4908155422,
+      "lat": 43.3637154,
+      "lon": 22.0831727,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4935420393,
+      "lat": 44.8329007,
+      "lon": 20.4256445,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4966096821,
+      "lat": 44.3247392,
+      "lon": 22.5363916,
+      "tags": {
+        "cabins": "yes",
+        "camp_site": "basic",
+        "caravans": "yes",
+        "check_date": "2026-08-12",
+        "description": "If you are a Danube lover, or a wild nature lover, or a passionate rower and travel by your boat, pleasure craft or kayak, or you are a cyclist or fellow biker, you will enjoy this cozy place. Important: there is no drinkable water available.",
+        "dog": "yes",
+        "drinking_water": "no",
+        "facebook": "https://www.facebook.com/CampingStMokranjac",
+        "fee": "yes",
+        "name": "St. Mokranjac",
+        "phone": "+381 64 2020180; +381 60 6060201; +381 68 5299462",
+        "power_supply": "yes",
+        "shower": "yes",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://stmokranjac.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969864291,
+      "lat": 43.8723496,
+      "lon": 19.8822914,
+      "tags": {
+        "caravans": "yes",
+        "int_name": "Kamp Tatinac",
+        "name": "Камп Татинац",
+        "name:en": "Camping Tatinac",
+        "name:sr": "Камп Татинац",
+        "name:sr-Latn": "Kamp Tatinac",
+        "phone": "+381 64 121 98 02",
+        "tourism": "camp_site",
+        "website": "https://www.facebook.com/odmor.tatinac"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969876186,
+      "lat": 43.7977118,
+      "lon": 19.940663,
+      "tags": {
+        "fixme": "exact location",
+        "name": "Camping Potpece",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969885605,
+      "lat": 43.7503078,
+      "lon": 20.0715145,
+      "tags": {
+        "fixme": "exact location",
+        "name": "Zuta Stena",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969888797,
+      "lat": 43.7207243,
+      "lon": 20.154258,
+      "tags": {
+        "fixme": "exact location",
+        "name": "Camping Sljivik",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969909715,
+      "lat": 43.2572819,
+      "lon": 19.573136,
+      "tags": {
+        "description": "The camp does not work. There is place for tents.",
+        "name": "Camping Grlica",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969911740,
+      "lat": 43.2833328,
+      "lon": 19.565261,
+      "tags": {
+        "fixme": "exact location",
+        "name": "Camping Bor",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969916283,
+      "lat": 43.4167442,
+      "lon": 19.8480678,
+      "tags": {
+        "fixme": "exact location",
+        "name": "Camping Zlatar",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969920878,
+      "lat": 43.6742215,
+      "lon": 19.6395743,
+      "tags": {
+        "fixme": "exact location",
+        "name": "Camping Ribnica",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4969946405,
+      "lat": 43.7347301,
+      "lon": 19.7701912,
+      "tags": {
+        "fixme": "exact location",
+        "name": "Camping Golovo",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4970022209,
+      "lat": 43.9702757,
+      "lon": 19.5411855,
+      "tags": {
+        "fee": "yes",
+        "name": "Camping Drina",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4982759621,
+      "lat": 45.2235298,
+      "lon": 19.6034804,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5018402323,
+      "lat": 43.9580986,
+      "lon": 19.4266293,
+      "tags": {
+        "fixme": "I am not sure how to designate that camp is out of order. It is there but does not accept guests.",
+        "int_name": "Kamp (ne radi)",
+        "name": "Камп (не ради)",
+        "name:en": "Camp (Out of order)",
+        "operational_status": "out_of_order",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5035660856,
+      "lat": 43.4187181,
+      "lon": 20.4758362,
+      "tags": {
+        "int_name": "Brevina",
+        "name": "Бревина",
+        "name:sr": "Бревина",
+        "name:sr-Latn": "Brevina",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5145926530,
+      "lat": 45.0419452,
+      "lon": 19.262234,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5158297422,
+      "lat": 45.2059601,
+      "lon": 19.940202,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5365677031,
+      "lat": 45.1559771,
+      "lon": 19.9895398,
+      "tags": {
+        "name": "Žuta kuća",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5526531821,
+      "lat": 44.7050691,
+      "lon": 21.1641787,
+      "tags": {
+        "name": "Keti",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5577651601,
+      "lat": 43.7215134,
+      "lon": 19.7084492,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5609213946,
+      "lat": 44.6410681,
+      "lon": 21.8393054,
+      "tags": {
+        "cabins": "no",
+        "caravans": "yes",
+        "check_date": "2026-08-10",
+        "description": "Small and simple camping, but excellent. Clean facilities, nice environment, picnic table under a roof, electric sockets in pitchs. Perfect for cyclists. Milena, the owner, is great and gives very good advices.",
+        "drinking_water": "yes",
+        "internet_access": "wlan",
+        "name": "Camping Asin",
+        "name:en": "Camping Asin",
+        "phone": "+381 62 8089 246",
+        "power_supply": "yes",
+        "shower": "yes",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://camping-asin.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5612317522,
+      "lat": 43.93751,
+      "lon": 21.3675296,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5612317523,
+      "lat": 44.2370746,
+      "lon": 21.1168307,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5623272638,
+      "lat": 43.1847429,
+      "lon": 22.4088889,
+      "tags": {
+        "description": "Natural camp area. ",
+        "name": "Natural Camp Area - No facilities available",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5651107522,
+      "lat": 44.7639097,
+      "lon": 20.8975747,
+      "tags": {
+        "addr:city": "Skorenovac",
+        "addr:housenumber": "35",
+        "addr:postcode": "26228",
+        "addr:street": "Петефи Шандора",
+        "cabins": "yes",
+        "caravans": "no",
+        "drinking_water": "yes",
+        "email": "edukativ.salas@gmail.com;dani.elizabeta@gmail.com",
+        "internet_access": "wlan",
+        "internet_access:fee": "no",
+        "name": "Hostel & Kamp za bicikliste",
+        "name:en": "Hostel & Cyclo Camp",
+        "name:hu": "Hostel & Bicikli kemping",
+        "opening_hours": "24/7",
+        "operator": "Vamos Elizabeta",
+        "phone": "+381 64 4913367",
+        "power_supply": "yes",
+        "ref:RS:kucni_broj": "6244587",
+        "shower": "yes",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "http://www.szekelytur.com"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5715098330,
+      "lat": 44.7659414,
+      "lon": 21.3952041,
+      "tags": {
+        "contact:email": "camp.kalinovac@gmail.com",
+        "int_name": "Kamping odmoriste Kalinovac",
+        "name": "Кампинг одмориште Калиновац",
+        "name:en": "Kalinovac Camping",
+        "name:sr": "Кампинг одмориште Калиновац",
+        "phone": "+381 63 89 28 255",
+        "tourism": "camp_site",
+        "website": "wordpress@campkalinovac.com"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5791744554,
+      "lat": 42.9620646,
+      "lon": 22.5970572,
+      "tags": {
+        "int_name": "Lokacija br 2",
+        "name": "Локација бр 2",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5862086290,
+      "lat": 45.3888148,
+      "lon": 19.8196585,
+      "tags": {
+        "int_name": "Farma 47",
+        "name": "Фарма 47",
+        "name:sr": "Фарма 47",
+        "name:sr-Latn": "Farma 47",
+        "tourism": "camp_site",
+        "website": "https://www.agrotourism-novisad.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5901385006,
+      "lat": 44.618549,
+      "lon": 20.5551694,
+      "tags": {
+        "access": "customers",
+        "capacity": "30",
+        "currency:EUR": "yes",
+        "fee": "yes",
+        "internet_access": "wlan",
+        "internet_access:fee": "no",
+        "name": "Camping Belgrade Avala",
+        "operator": "Camping Belgrade Avala",
+        "payment:cash": "yes",
+        "phone": "+381695551227",
+        "tourism": "camp_site",
+        "website": "https://www.campingbelgradeavala.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6336525315,
+      "lat": 43.6980535,
+      "lon": 21.9852918,
+      "tags": {
+        "name": "Sesalačka Pećina",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6366302685,
+      "lat": 45.1441181,
+      "lon": 19.9626354,
+      "tags": {
+        "internet_access": "wlan",
+        "name": "SunnySide Kamp",
+        "name:de": "SonnenSeite Camping",
+        "name:en": "SunnySide Camping",
+        "tourism": "camp_site",
+        "website": "https://sunnyside.rs/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6586832443,
+      "lat": 44.1416135,
+      "lon": 19.7122795,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6679787528,
+      "lat": 45.7520062,
+      "lon": 19.1017538,
+      "tags": {
+        "addr:housenumber": "9a",
+        "addr:postcode": "25000",
+        "addr:street": "Венац Петрове горе",
+        "bicycle": "yes",
+        "cabins": "yes",
+        "caravans": "yes",
+        "drinking_water": "yes",
+        "email": "office@campingsosul.com",
+        "internet_access": "wlan",
+        "motor_vehicle": "yes",
+        "name": "Sosul",
+        "opening_hours": "Mo-Su 08:00-22:00",
+        "phone": "+38125426274",
+        "ref:RS:kucni_broj": "5170432",
+        "shower": "yes",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "https://campingsosul.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6793942685,
+      "lat": 44.4216216,
+      "lon": 19.1493435,
+      "tags": {
+        "name": "Drinski Vajati",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7783742885,
+      "lat": 44.0135399,
+      "lon": 21.9239057,
+      "tags": {
+        "name": "Kamp",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7847343288,
+      "lat": 43.2516689,
+      "lon": 22.6427238,
+      "tags": {
+        "name": "Буљарице",
+        "name:en": "Buljarice",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7884461066,
+      "lat": 44.3326092,
+      "lon": 21.0554254,
+      "tags": {
+        "name": "Tocak",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8122114983,
+      "lat": 43.3270997,
+      "lon": 20.399144,
+      "tags": {
+        "int_name": "Dugi laz",
+        "name": "Дуги лаз",
+        "name:sr": "Дуги лаз",
+        "name:sr-Latn": "Dugi laz",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8260322943,
+      "lat": 45.7718114,
+      "lon": 19.0739311,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8963008929,
+      "lat": 43.5222204,
+      "lon": 19.8699101,
+      "tags": {
+        "access": "yes",
+        "cabins": "no",
+        "camp_site": "standard",
+        "capacity:tents": "21",
+        "caravans": "no",
+        "charge": "1000 RSD",
+        "dog": "yes",
+        "drinking_water": "yes",
+        "email": "filipovbreg@gmail.com",
+        "fee": "yes",
+        "int_name": "Filipov breg",
+        "internet_access": "no",
+        "name": "Филипов брег",
+        "name:sr": "Филипов брег",
+        "name:sr-Latn": "Filipov breg",
+        "operator": "Filip",
+        "payment:cash": "yes",
+        "phone": "+381 62 15 35 088",
+        "power_supply": "no",
+        "reservation": "recommended",
+        "shower": "no",
+        "static_caravans": "no",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://www.filipovbreg.com"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9022858017,
+      "lat": 43.2590984,
+      "lon": 19.5528289,
+      "tags": {
+        "int_name": "Kamp Kovcica",
+        "name": "Камп Ковчица",
+        "name:sr": "Камп Ковчица",
+        "name:sr-Latn": "Kamp Kovčica",
+        "operator": "Etno selo Kamena gora",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9893901621,
+      "lat": 45.0188108,
+      "lon": 19.2269516,
+      "tags": {
+        "name": "Camping Morovic",
+        "phone": "+381637711060",
+        "tourism": "camp_site",
+        "website": "http://www.campingmorovic.com"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9922104918,
+      "lat": 45.1727619,
+      "lon": 19.9291378,
+      "tags": {
+        "email": "campingfruskagora@gmail.com",
+        "internet_access": "wlan",
+        "name": "Eko resort",
+        "phone": "+381602201234",
+        "tourism": "camp_site",
+        "website": "http://campingfruskagora.com"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9938657186,
+      "lat": 45.2381389,
+      "lon": 19.3818037,
+      "tags": {
+        "caravans": "no",
+        "drinking_water": "yes",
+        "name": "Campingplatz",
+        "note": "Ask guards for the electricity power.",
+        "power_supply": "yes",
+        "shower": "no",
+        "tents": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10004601793,
+      "lat": 45.1541483,
+      "lon": 20.1833376,
+      "tags": {
+        "access": "yes",
+        "addr:housenumber": "73",
+        "addr:street": "Јанка Чмелика",
+        "bbq": "yes",
+        "cabins": "no",
+        "capacity:persons": "10",
+        "capacity:tents": "4",
+        "caravans": "no",
+        "check_date": "2026-08-01",
+        "contact:instagram": "cyclocampvinograd",
+        "drinking_water": "yes",
+        "email": "cyclocampvinograd@gmail.com",
+        "fee": "yes",
+        "internet_access": "wlan",
+        "kitchen": "yes",
+        "name": "Cyclo Camp Vinograd",
+        "name:sr": "Цикло камп Виноград",
+        "name:sr-Latn": "Ciklo kamp Vinograd",
+        "opening_hours": "Mo-Su 00:00-24:00",
+        "phone": "+381 64 8951330",
+        "power_supply": "no",
+        "shower": "yes",
+        "static_caravans": "no",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10054491947,
+      "lat": 45.1263183,
+      "lon": 21.3600469,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10184045062,
+      "lat": 45.3049445,
+      "lon": 19.2593222,
+      "tags": {
+        "addr:city": "Младеново",
+        "check_date": "2024-06-24",
+        "name": "Kuća za Odmor S",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10742713505,
+      "lat": 45.3912633,
+      "lon": 20.2069723,
+      "tags": {
+        "addr:street": "Тиска",
+        "name": "Kamp izletište TISA",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10830878765,
+      "lat": 44.1874114,
+      "lon": 19.5372454,
+      "tags": {
+        "tents": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10959674589,
+      "lat": 45.1395621,
+      "lon": 19.8010935,
+      "tags": {
+        "contact:instagram": "kampus.fruskagora",
+        "description": "Kamp naselje sa šatorima za iznajmljivanje i bioskopom pod otvorenim nebom",
+        "name": "Kamp-us Fruška gora",
+        "tents": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11073083621,
+      "lat": 45.346419,
+      "lon": 20.680591,
+      "tags": {
+        "contact:instagram": "kanuavantura",
+        "group_only": "yes",
+        "name": "Kanu Avantura",
+        "opening_hours": "\"reservation by phone\"",
+        "phone": "+381 60 0304757",
+        "reservation": "yes",
+        "toilets": "no",
+        "tourism": "camp_site",
+        "wheelchair": "limited"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11117729747,
+      "lat": 44.74073,
+      "lon": 19.7866303,
+      "tags": {
+        "name": "Camping Perića Avlija",
+        "phone": "+381 60 6800960",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11134844775,
+      "lat": 43.3942572,
+      "lon": 22.6766467,
+      "tags": {
+        "access": "yes",
+        "backcountry": "yes",
+        "description": "Good flat campground for 3-6 tents",
+        "drinking_water": "no",
+        "fee": "no",
+        "tents": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11150500434,
+      "lat": 46.076967,
+      "lon": 19.667848,
+      "tags": {
+        "access": "yes",
+        "addr:housenumber": "20",
+        "addr:street": "Отмара Мајера",
+        "camp_site": "serviced",
+        "capacity:caravans": "10",
+        "capacity:persons": "200",
+        "capacity:tents": "20",
+        "caravans": "yes",
+        "charge": "20 EUR",
+        "dog": "yes",
+        "drinking_water": "yes",
+        "fee": "yes",
+        "int_name": "Yugoland",
+        "mobile": "+381 65 2006687",
+        "name": "Yugoland",
+        "name:sr": "Југоленд",
+        "name:sr-Latn": "Jugolend",
+        "opening_hours": "May 01-Nov 12 Mo-Su 09:00-19:00",
+        "operator": "Udruženje 4. mini Jugoslavija",
+        "operator:type": "private",
+        "payment:cash": "yes",
+        "ref:RS:kucni_broj": "5455217",
+        "shower": "yes",
+        "static_caravans": "yes",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "wheelchair": "no"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11159733628,
+      "lat": 44.8784665,
+      "lon": 20.3551468,
+      "tags": {
+        "contact:facebook": "https://www.facebook.com/campdunavbelgrade/",
+        "contact:instagram": "https://www.instagram.com/campdunav/?hl=en",
+        "contact:twitter": "https://x.com/CampDunav",
+        "email": "reception@campdunav.com",
+        "mobile": "+381 69 8701878",
+        "name": "Kamp Dunav",
+        "name:sr": "Камп Дунав",
+        "name:sr-Latn": "Kamp Dunav",
+        "phone": "+381 11 2199072",
+        "tourism": "camp_site",
+        "website": "https://www.campdunav.com/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11202169308,
+      "lat": 43.9365374,
+      "lon": 19.3442524,
+      "tags": {
+        "email": "kampzalogorovanje@gmail.com",
+        "name": "Kamp KAZALO",
+        "phone": "+381 643311223",
+        "tourism": "camp_site",
+        "website": "https://www.kampkazalo.rs/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11502707333,
+      "lat": 45.0000037,
+      "lon": 20.9556709,
+      "tags": {
+        "access": "customers",
+        "addr:housenumber": "25",
+        "addr:postcode": "26315",
+        "addr:street": "Излетничка",
+        "camp_site": "serviced",
+        "capacity:caravans": "2",
+        "capacity:persons": "15",
+        "capacity:tents": "7",
+        "caravans": "yes",
+        "charge": "€10 - €25",
+        "description": "Šumski Mir Camp 🌿 Safe donation-based stop in Deliblato Sands, Serbia. Welcoming cyclists, campers, RVs & overlanders. Shower, water refill, kitchen, parking & fire pit. EuroVelo 13 nearby. https://izobilje.com/camping 🚐🚴",
+        "dog": "yes",
+        "drinking_water": "yes",
+        "email": "sumski.mir.369@gmail.com",
+        "fee": "yes",
+        "internet_access:ssid": "SumskiMir",
+        "mobile": "+38163335128",
+        "name": "Šumski Mir Co-Working & Camping Site",
+        "operator": "Jovan J.",
+        "payment:cash": "yes",
+        "payment:qr_code": "yes",
+        "payment:wise": "yes",
+        "power_supply": "yes",
+        "ref:RS:kucni_broj": "6933101",
+        "shower": "yes",
+        "static_caravans": "no",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "https://izobilje.com/camping"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11901244893,
+      "lat": 43.7230621,
+      "lon": 21.9292886,
+      "tags": {
+        "int_name": "Kamp Koliba",
+        "name": "Камп Колиба",
+        "name:sr": "Камп Колиба",
+        "name:sr-Latn": "Kamp Koliba",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12051668239,
+      "lat": 43.3215737,
+      "lon": 20.7617654,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12104955061,
+      "lat": 44.9400723,
+      "lon": 21.2919133,
+      "tags": {
+        "caravans": "yes",
+        "int_name": "Kamp Gat",
+        "name": "Камп Гат",
+        "tents": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12536446105,
+      "lat": 45.1512048,
+      "lon": 19.940815,
+      "tags": {
+        "name:en": "Camp na Fruškoj Gori - Vidmar",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12829066388,
+      "lat": 43.3047467,
+      "lon": 22.7842421,
+      "tags": {
+        "capacity:tents": "2",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12829142184,
+      "lat": 43.3314873,
+      "lon": 22.7976578,
+      "tags": {
+        "capacity:tents": "4",
+        "description": "there was water in 29 of April in creek",
+        "tourism": "camp_site",
+        "water_characteristic": "creek"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12850571601,
+      "lat": 43.4164847,
+      "lon": 21.8396507,
+      "tags": {
+        "addr:street": "Царице Милице",
+        "email": "popoladcamp@gmail.com",
+        "internet_access": "wlan",
+        "name": "Popoland Camp",
+        "opening_hours": "24/7",
+        "phone": "+381658004373",
+        "tourism": "camp_site",
+        "website": "http://popoland.rs"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12963821900,
+      "lat": 44.0471834,
+      "lon": 20.7204681,
+      "tags": {
+        "addr:city": "Kikojevac",
+        "addr:housenumber": "15",
+        "addr:street": "Omladinska",
+        "name": "Camping Resort Eden",
+        "phone": "+381 631251794",
+        "tourism": "camp_site",
+        "washing_machine": "yes",
+        "website": "https://campingresorteden.rs/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13056952702,
+      "lat": 43.954345,
+      "lon": 19.4862118,
+      "tags": {
+        "internet_access": "wlan",
+        "name": "Green Bear Adventures and Campsite",
+        "phone": "+381 65 4597264",
+        "tourism": "camp_site",
+        "website": "https://www.greenbear.rs/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13086409101,
+      "lat": 43.355112,
+      "lon": 19.972863,
+      "tags": {
+        "name": "Molitva kamp",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13157423288,
+      "lat": 43.2870508,
+      "lon": 19.9428594,
+      "tags": {
+        "description": "Wild camp",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13261578834,
+      "lat": 43.6145312,
+      "lon": 20.549342,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13263884314,
+      "lat": 45.2368708,
+      "lon": 20.5817908,
+      "tags": {
+        "int_name": "Vir",
+        "name": "Вир",
+        "name:sr": "Вир",
+        "name:sr-Latn": "Vir",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13266558911,
+      "lat": 44.6318673,
+      "lon": 22.5696255,
+      "tags": {
+        "addr:city": "Kladušnica",
+        "addr:housenumber": "11",
+        "addr:street": "Димитрија Фасујевића",
+        "cabins": "yes",
+        "camp_site": "serviced",
+        "caravans": "yes",
+        "check_date": "2026-08-10",
+        "drinking_water": "yes",
+        "internet_access": "wlan",
+        "internet_access:fee": "customers",
+        "name": "Rankine Kolibe",
+        "name:sr-Latn": "Rankine Kolibe",
+        "operator": "Rankine Kolibe",
+        "phone": "+381611720940",
+        "picnic_table": "yes",
+        "power_supply": "yes",
+        "shower": "yes",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13447855358,
+      "lat": 44.7328768,
+      "lon": 20.6984588,
+      "tags": {
+        "addr:housenumber": "8",
+        "addr:street": "Војвођанска",
+        "name": "Životnica",
+        "tourism": "camp_site",
+        "website": "https://www.instagram.com/zivotnica_mesto_lepih_misli/?hl=en"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13759061533,
+      "lat": 43.9477636,
+      "lon": 19.3562457,
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13822136308,
+      "lat": 45.0163452,
+      "lon": 20.9678688,
+      "tags": {
+        "access": "customers",
+        "addr:postcode": "25320",
+        "addr:street": "Карловачки пут",
+        "backcountry": "yes",
+        "camp_site": "serviced",
+        "capacity:caravans": "5",
+        "capacity:persons": "50",
+        "capacity:tents": "15",
+        "caravans": "yes",
+        "charge": "€10 - €25",
+        "description": "Šumski Mir Overland & RV Camp 🌿 Safe donation-based stop in Deliblato Sands, Serbia. Welcoming RVs, campervans, overlanders and cyclists. Easy access, safe parking, water refill, showers, toilets, covered terrace & fire pit. https://izobilje.com/overland",
+        "dog": "yes",
+        "email": "sumski.mir.369@gmail.com",
+        "fee": "yes",
+        "mobile": "+38163335128",
+        "name": "Šumski Mir Ranch - Overland & RV Campsite",
+        "operator": "Jovan J.",
+        "payment:cash": "yes",
+        "payment:qr_code": "yes",
+        "payment:wise": "yes",
+        "picnic_table": "yes",
+        "reservation": "required",
+        "stars": "1000",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://izobilje.com/overland"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14113532074,
+      "lat": 43.4231988,
+      "lon": 20.2628633,
+      "tags": {
+        "name": "Free camping",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14251956061,
+      "lat": 42.8333702,
+      "lon": 22.1327496,
+      "tags": {
+        "name": "Motel Camping Prdejane",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 99411380,
+      "center": {
+        "lat": 42.3524077,
+        "lon": 21.7275853
+      },
+      "tags": {
+        "name": "Camping Plac",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 127877378,
+      "center": {
+        "lat": 44.7610096,
+        "lon": 21.4750568
+      },
+      "tags": {
+        "int_name": "Srebrno jezero",
+        "name": "Сребрно језеро",
+        "name:sr": "Сребрно језеро",
+        "name:sr-Latn": "Srebrno jezero",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 174644479,
+      "center": {
+        "lat": 44.6712768,
+        "lon": 20.7876174
+      },
+      "tags": {
+        "alt_name": "Камп Јабуков цвет",
+        "alt_name:sr": "Камп Јабуков цвет",
+        "alt_name:sr-Latn": "Kamp Jabukov cvet",
+        "contact:email": "kampklubbeograd@gmail.com",
+        "contact:facebook": "KampJabukovCvet",
+        "contact:phone": "+381 65 6805636",
+        "int_name": "Jabukov cvet",
+        "name": "Јабуков цвет",
+        "name:sr": "Јабуков цвет",
+        "name:sr-Latn": "Jabukov cvet",
+        "tourism": "camp_site",
+        "website": "https://jabukovcvet.rs/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 234148095,
+      "center": {
+        "lat": 45.3546942,
+        "lon": 19.0111438
+      },
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 290525749,
+      "center": {
+        "lat": 43.7856462,
+        "lon": 19.491279
+      },
+      "tags": {
+        "name": "Etno kuća Cerova kosa",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 432074635,
+      "center": {
+        "lat": 43.8451934,
+        "lon": 19.5739559
+      },
+      "tags": {
+        "fee": "yes",
+        "int_name": "Mini kamp Viljamovka – Kremna",
+        "landuse": "farmyard",
+        "name": "Мини камп Виљамовка – Кремна",
+        "name:sr": "Мини камп Виљамовка – Кремна",
+        "name:sr-Latn": "Mini kamp Viljamovka – Kremna",
+        "tourism": "camp_site",
+        "website": "http://viljamovka.weebly.com/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 432635318,
+      "center": {
+        "lat": 45.1747534,
+        "lon": 19.9300853
+      },
+      "tags": {
+        "barrier": "fence",
+        "caravans": "yes",
+        "fee": "yes",
+        "int_name": "Ekokamping Fruska gora",
+        "name": "Екокампинг Фрушка гора",
+        "name:sr": "Екокампинг Фрушка гора",
+        "name:sr-Latn": "Ecocamping Fruška gora",
+        "phone": "+381 60 2201234",
+        "static_caravans": "yes",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "http://campingfruskagora.com"
+      }
+    },
+    {
+      "type": "way",
+      "id": 436528604,
+      "center": {
+        "lat": 44.5775073,
+        "lon": 20.387192
+      },
+      "tags": {
+        "int_name": "Zornica kuca",
+        "name": "Зорнића кућа",
+        "name:sr": "Зорнића кућа",
+        "tourism": "camp_site",
+        "website": "https://www.zornicakuca.rs/zornica-prica/kampovanje/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 474474481,
+      "center": {
+        "lat": 44.7950571,
+        "lon": 19.3316555
+      },
+      "tags": {
+        "name": "Jočkov Ribarski Kamp",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 501601770,
+      "center": {
+        "lat": 44.8926808,
+        "lon": 21.405337
+      },
+      "tags": {
+        "internet_access": "no",
+        "name": "Kamp Bela Crkva",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 532336249,
+      "center": {
+        "lat": 44.8780248,
+        "lon": 20.3558736
+      },
+      "tags": {
+        "addr:city": "Београд",
+        "addr:floor": "G",
+        "addr:housenumber": "12",
+        "addr:street": "Батајнички друм 7. део",
+        "cabins": "yes",
+        "camp_site": "serviced",
+        "caravans": "yes",
+        "check_date": "2026-08-12",
+        "description": "It is a relatively small camp, and is characterized by a beautiful location with a view of the Danube and Belgrade. The capacity of the camp is 50 camping units.",
+        "email": "campdunav@amkjedinstvo.rs",
+        "facebook": "https://www.facebook.com/campdunavbelgrade/",
+        "fax": "+381 11 260425",
+        "fee": "yes",
+        "instagram": "https://www.instagram.com/campdunav/?hl=en",
+        "int_name": "Kamp Dunav",
+        "level": "0",
+        "name": "Камп Дунав",
+        "name:en": "Camping Dunav",
+        "name:sr": "Камп Дунав",
+        "name:sr-Latn": "Kamp Dunav",
+        "phone": "+381 69 8701 878; +381 11 2199072; +381 11 6304861",
+        "ref:RS:kucni_broj": "3693912",
+        "seasonal": "summer",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "https://www.campdunav.com/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 543230171,
+      "center": {
+        "lat": 45.5337365,
+        "lon": 19.0962921
+      },
+      "tags": {
+        "addr:city": "Bogojevo",
+        "email": "kamp.strand.bg@gmail.com",
+        "int_name": "Kamp Strand",
+        "name": "Камп Штранд",
+        "phone": "+381 64 80 37 525",
+        "tourism": "camp_site",
+        "website": "https://www.facebook.com/autokamp.bogojevo"
+      }
+    },
+    {
+      "type": "way",
+      "id": 634035239,
+      "center": {
+        "lat": 43.8503281,
+        "lon": 19.581804
+      },
+      "tags": {
+        "access": "customers",
+        "contact:instagram": "https://www.instagram.com/camping_zip_srbija/",
+        "fee": "yes",
+        "internet_access": "wlan",
+        "internet_access:fee": "no",
+        "name": "Camping Zip",
+        "payment:cash": "yes",
+        "phone": "+381 65 3 808 630",
+        "tourism": "camp_site",
+        "website": "https://camping-zip.com/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 642768669,
+      "center": {
+        "lat": 45.1672566,
+        "lon": 20.0213212
+      },
+      "tags": {
+        "camp_site": "basic",
+        "tents": "yes",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 642768691,
+      "center": {
+        "lat": 43.8992367,
+        "lon": 20.8650661
+      },
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 677776758,
+      "center": {
+        "lat": 45.8021864,
+        "lon": 19.0959637
+      },
+      "tags": {
+        "access": "yes",
+        "addr:city": "Sombor",
+        "addr:street": "Гаковачки пут",
+        "capacity": "2",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 742334802,
+      "center": {
+        "lat": 45.7965629,
+        "lon": 20.1467453
+      },
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 974379155,
+      "center": {
+        "lat": 43.2590746,
+        "lon": 19.5537275
+      },
+      "tags": {
+        "int_name": "Kamp Kovcica",
+        "name": "Камп Ковчица",
+        "name:sr": "Камп Ковчица",
+        "name:sr-Latn": "Kamp Kovčica",
+        "operator": "Etno selo Kamena gora",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1076365888,
+      "center": {
+        "lat": 44.3825783,
+        "lon": 22.3423023
+      },
+      "tags": {
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1078736187,
+      "center": {
+        "lat": 46.0897985,
+        "lon": 19.7815949
+      },
+      "tags": {
+        "access": "customers",
+        "addr:city": "Palic",
+        "addr:housenumber": "48",
+        "addr:postcode": "24413",
+        "addr:street": "Ludoška",
+        "camp_site": "deluxe",
+        "capacity:caravans": "21",
+        "capacity:persons": "100",
+        "capacity:tents": "4",
+        "caravans": "yes",
+        "dog": "yes",
+        "drinking_water": "yes",
+        "email": "campingpalicas@gmail.com",
+        "fee": "yes",
+        "internet_access": "yes",
+        "mobile": "+381 64 3477777",
+        "name": "Camping Palić",
+        "payment:apple_pay": "yes",
+        "payment:cards": "yes",
+        "payment:cash": "yes",
+        "payment:contactless": "yes",
+        "payment:credit_cards": "yes",
+        "payment:debit_cards": "yes",
+        "payment:google_pay": "yes",
+        "payment:maestro": "yes",
+        "payment:mastercard": "yes",
+        "payment:mastercard_contactless": "yes",
+        "payment:visa": "yes",
+        "payment:visa_debit": "yes",
+        "payment:visa_electron": "yes",
+        "power_supply": "yes",
+        "reservation": "yes",
+        "sanitary_dump_station": "yes",
+        "shower": "yes",
+        "static_caravans": "yes",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://campingpalic.com"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1289405548,
+      "center": {
+        "lat": 43.2787162,
+        "lon": 22.5703127
+      },
+      "tags": {
+        "backcountry": "yes",
+        "camp_site": "basic",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1289405553,
+      "center": {
+        "lat": 43.2633383,
+        "lon": 22.5510118
+      },
+      "tags": {
+        "backcountry": "yes",
+        "camp_site": "basic",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1290972687,
+      "center": {
+        "lat": 43.1750709,
+        "lon": 22.774896
+      },
+      "tags": {
+        "backcountry": "yes",
+        "camp_site": "basic",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1307204241,
+      "center": {
+        "lat": 46.0678248,
+        "lon": 20.0677369
+      },
+      "tags": {
+        "internet_access": "wlan",
+        "operator": "Grad kanjiža",
+        "tourism": "camp_site"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1426655658,
+      "center": {
+        "lat": 44.7869937,
+        "lon": 21.3806345
+      },
+      "tags": {
+        "cabins": "no",
+        "camp_site": "serviced",
+        "capacity:caravans": "70",
+        "capacity:tents": "70",
+        "caravans": "yes",
+        "check_date": "2026-08-05",
+        "dog": "leashed",
+        "drinking_water": "yes",
+        "email": "camp_horizonn@gmail.com",
+        "fee": "yes",
+        "internet_access": "wlan",
+        "internet_access:fee": "customers",
+        "name": "Horizon",
+        "name:sr-Latn": "Horizon",
+        "openfire": "yes",
+        "payment:cash": "yes",
+        "power_supply": "yes",
+        "sanitary_dump_station": "yes",
+        "shower": "yes",
+        "static_caravans": "no",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://www.camphorizon.rs"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1497111709,
+      "center": {
+        "lat": 44.6479729,
+        "lon": 21.8362798
+      },
+      "tags": {
+        "addr:city": "Brnjica",
+        "addr:postcode": "12223",
+        "addr:street": "Selo Brnjica",
+        "fixme": "I got information online about this camping, but the website \"cannot be reached\". Very likely the camping does not exist anymore. To be confirmed.",
+        "name": "Camping Toma",
+        "phone": "+381 64 2568341",
+        "tourism": "camp_site",
+        "website": "https://www.srbijazatebe.rs/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1524414280,
+      "center": {
+        "lat": 45.2414757,
+        "lon": 20.0260302
+      },
+      "tags": {
+        "contact:email": "info@campuccino.org",
+        "contact:instagram": "https://www.instagram.com/camping.campuccino/",
+        "contact:phone": "+381 63 222 783",
+        "name": "Campuccino",
+        "tourism": "camp_site",
+        "website": "https://campuccino.org/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1526046911,
+      "center": {
+        "lat": 44.9609177,
+        "lon": 19.5231334
+      },
+      "tags": {
+        "caravans": "yes",
+        "int_name": "Zasavica",
+        "internet_access": "wlan",
+        "motorhome": "yes",
+        "name": "Засавица",
+        "name:sr": "Засавица",
+        "name:sr-Latn": "Zasavica",
+        "phone": "+381 64 6442017",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "http://www.zasavica.org.rs/en/camping-zasavica-auto-camp/"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1526695453,
+      "center": {
+        "lat": 43.9363069,
+        "lon": 19.344619
+      },
+      "tags": {
+        "access": "customers",
+        "backcountry": "no",
+        "email": "kampzalogorovanje@gmail.com",
+        "fee": "no",
+        "mobile": "+381  64 331 1223",
+        "name": "Kamp KAZALO",
+        "note": "Instagram: @kampkazalo\nFacebook: @kampkazalo",
+        "operator": "Kamp KAZALO",
+        "shower": "yes",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "website": "https://kampkazalo.rs/sr"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1581419530,
+      "center": {
+        "lat": 44.8889269,
+        "lon": 21.385988
+      },
+      "tags": {
+        "addr:city": "Бела Црква",
+        "addr:housenumber": "26",
+        "addr:postcode": "26340",
+        "addr:street": "Врачевгајски пут нова",
+        "caravans": "yes",
+        "fee": "yes",
+        "int_name": "Oaza",
+        "name": "Оаза",
+        "name:sr": "Оаза",
+        "name:sr-Latn": "Oaza",
+        "phone": "+381 65 8233393",
+        "tents": "yes",
+        "tourism": "camp_site",
+        "website": "https://www.camping-oaza.com/en/"
+      }
+    },
+    {
+      "type": "relation",
+      "id": 9391136,
+      "center": {
+        "lat": 45.6585327,
+        "lon": 19.7079411
+      },
+      "tags": {
+        "addr:city": "Feketić",
+        "addr:housenumber": "62",
+        "addr:postcode": "24323",
+        "addr:street": "Maršala Tita",
+        "cabins": "no",
+        "camp_site": "deluxe",
+        "capacity:caravans": "15",
+        "capacity:tents": "40",
+        "caravans": "yes",
+        "charge": "5 EUR/person",
+        "contact:facebook": "https://www.facebook.com/pipacsmotel/",
+        "contact:instagram": "https://www.instagram.com/villapipacs/",
+        "dog": "yes",
+        "drinking_water": "yes",
+        "email": "pipacs@stcable.net",
+        "fee": "yes",
+        "internet_access": "wlan",
+        "internet_access:fee": "no",
+        "name": "Camping Villa Pipacs",
+        "note": "Opened from May 5 to October 1",
+        "opening_hours": "Mo-Su 10:00-22:00",
+        "payment:cash": "yes",
+        "phone": "+381 24 738 028",
+        "picnic_table": "yes",
+        "power_supply": "yes",
+        "shower": "yes",
+        "static_caravans": "no",
+        "tents": "yes",
+        "toilets": "yes",
+        "tourism": "camp_site",
+        "type": "multipolygon",
+        "website": "https://pipacs.rs",
+        "wheelchair": "limited"
+      }
+    }
+  ]
+}

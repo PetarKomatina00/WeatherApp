@@ -6,8 +6,10 @@ bind-mounted source and automatic recompilation/restart. See [setup and reload b
 Load Balancer Lab: registered users can send 10/20/40/60 requests and inspect real
 single-flight events from three backends on `/lab`. See [setup and verification](docs/load-balancer-lab.md).
 
-Car-routing prototype: enter origin and destination coordinates on the home page
-to calculate a driving route with OSRM. See [setup, API, and verification](docs/car-routing.md).
+Product direction: campsite recommendations in Serbia, based on dates, equipment,
+location and required amenities. Route planning and origin/destination entry have
+been retired. The recommendation and campsite enrichment workflow is planned,
+not implemented. See [product scope and next steps](docs/camping-product.md).
 
 NGINX learning setup: the production Compose file places an HTTP reverse proxy
 in front of three backend instances using round robin. Responses identify their

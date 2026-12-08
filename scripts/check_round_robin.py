@@ -67,7 +67,7 @@ def main():
     for method, path, body, expected_status in [
         ("GET", "/api-docs/openapi.json", None, 200),
         ("GET", "/backend/does-not-exist", None, 404),
-        ("POST", "/backend/routes/car", "{}", 400),
+        ("POST", "/backend/routes/car", "{}", 404),
     ]:
         connection = connection_type(base.hostname, base.port, timeout=10)
         try:
@@ -86,7 +86,7 @@ def main():
                 raise RuntimeError("CORS does not expose the backend identity")
         finally:
             connection.close()
-    print("PASS: GET 200/404, invalid POST 400, and browser-visible instance headers")
+    print("PASS: GET 200/404, retired route POST 404, and browser-visible instance headers")
 
 
 if __name__ == "__main__":

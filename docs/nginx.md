@@ -254,7 +254,7 @@ Verified on November 26, 2026:
 
 These are actual proxy/application HTTP checks with PostgreSQL startup and the
 existing migration service. They do not verify browser interaction, live Auth0
-login, a real weather provider, real OSRM routing, or replica-failure behavior.
+login, a real weather provider, replica-failure behavior.
 The frontend and AI services were not started for the isolated API experiment.
 NGINX, three backends, PostgreSQL, and Redis remain running for user review.
 No commit or push was made. The user has not yet accepted the change.

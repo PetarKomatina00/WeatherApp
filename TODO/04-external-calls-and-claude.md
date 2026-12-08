@@ -7,7 +7,7 @@ Status: DEFERRED. Recorded December 8, 2026. No implementation in this step.
 A slow, failing or malformed external service must not occupy application
 resources indefinitely, expose internal details or cause uncontrolled spending.
 
-The Rust weather adapter and car router already have timeouts and response-size
+The Rust weather adapter already has timeouts and response-size
 limits. Audit and preserve them instead of implementing a second parallel path.
 Claude-specific changes were explicitly excluded from browser hardening (step 3).
 Python currently stores conversation state in process memory, calls a synchronous
@@ -18,7 +18,7 @@ issues, not completed work.
 ## Work packages
 
 - [ ] Inventory Rust -> Python, Python -> Anthropic, Python -> MCP, MCP -> weather,
-      Rust -> weather and Rust -> OSRM boundaries. Define connection, operation and
+      Rust -> weather boundaries. Define connection, operation and
       overall deadlines, response-size limits, request-size limits and cancellation.
 - [ ] Update `backend/src/repositories/claude_repository.rs`: reuse a configured HTTP
       client, bound connect/request duration and response bytes, handle non-2xx,

@@ -37,7 +37,7 @@ impl<'r> FromRequest<'r> for User {
 
 pub(crate) struct VerifiedUser(pub Result<Claims, Status>);
 
-/// Authorization after authentication: only the exact namespaced admin role grants access.
+//only the exact admin role grants access.
 pub struct AdminGuard;
 
 #[rocket::async_trait]

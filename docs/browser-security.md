@@ -85,7 +85,7 @@ this change; existing running services were not replaced.
   Referer origin can be used; an explicitly untrusted or null Origin never falls
   back to Referer. Missing source information is rejected.
 - LabWrite delegates to BrowserWrite. Browser JavaScript supplies Origin naturally;
-  CLI clients must send an allowed Origin and the custom header. Public car-route
+  CLI clients must send an allowed Origin and the custom header. Public weather
   requests and Claude endpoints are not changed by this guard.
 
 This custom-header defense relies on the exact credentialed CORS allowlist. It

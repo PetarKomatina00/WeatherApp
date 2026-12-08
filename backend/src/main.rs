@@ -77,10 +77,6 @@ async fn main() -> Result<(), rocket::Error> {
         .manage(mock::fake_endpoint::FakeWeatherState {
             calls: AtomicUsize::new(0),
         })
-        .manage(
-            rocket_routes::routing_route::CarRouter::from_env()
-                .expect("Invalid routing configuration"),
-        )
         .manage(ClaudeRepository::new())
         .mount(
             "/backend",
@@ -90,7 +86,6 @@ async fn main() -> Result<(), rocket::Error> {
                 lab::create_run,
                 lab::run_request,
                 lab::events,
-                rocket_routes::routing_route::car_route,
                 api_logs_route::get_api_logs,
                 jwt::jwt_routes::get_user_claim,
                 jwt::jwt_routes::who_am_i,

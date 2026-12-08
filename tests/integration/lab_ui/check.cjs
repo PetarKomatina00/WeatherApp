@@ -93,6 +93,8 @@ const server = http.createServer((req,res)=>{
     await page.goto(origin+'/');
     await page.getByRole('link',{name:'Load Balancer Lab',exact:true}).waitFor();
     assert.equal(await page.locator('a[href="/lab"]').count(),1,'Exactly one Lab navigation link');
+    assert.equal(await page.getByRole('heading',{name:'Plan a car route',exact:true}).count(),0,'Retired route planner must not appear');
+    assert.equal(await page.locator('[id^=route-coordinate-]').count(),0,'Origin/destination inputs must be removed');
     const launcher=page.getByRole('button',{name:'Open Claude chat',exact:true});
     await launcher.click();
     const panel=page.getByRole('region',{name:'Claude Chat',exact:true});
