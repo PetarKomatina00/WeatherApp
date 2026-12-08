@@ -57,3 +57,6 @@ k8s/**/*-secrets.yaml
 
 /dist/
 frontend/dist/
+
+# Local runtime certificates and secrets
+/.runtime/
