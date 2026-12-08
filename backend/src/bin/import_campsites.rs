@@ -5,7 +5,7 @@ use diesel::{
     prelude::*,
     sql_types::{Bool, Double, Nullable, Text},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, HashSet},
@@ -17,11 +17,11 @@ const LIMIT: u64 = 20 * 1024 * 1024;
 const QUERY: &str = "[out:json][timeout:60];area[\"ISO3166-1\"=\"RS\"][admin_level=2]->.serbia;nwr[\"tourism\"=\"camp_site\"](area.serbia);out center tags;";
 #[derive(Deserialize)]
 struct Response {
-    elements: Vec<Element>,
+    elements: Vec<serde_json::Value>,
     #[serde(default)]
     remark: Option<String>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct Element {
     #[serde(rename = "type")]
     kind: String,
@@ -32,7 +32,7 @@ struct Element {
     #[serde(default)]
     tags: BTreeMap<String, String>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 struct Center {
     lat: f64,
     lon: f64,
@@ -40,7 +40,8 @@ struct Center {
 #[derive(Debug)]
 struct Camp {
     external: String,
-    name: String,
+    name: Option<String>,
+    raw_element: serde_json::Value,
     lat: f64,
     lon: f64,
     fields: BTreeMap<String, String>,
@@ -61,23 +62,16 @@ fn parse(bytes: &[u8]) -> Result<Vec<Camp>, Box<dyn Error>> {
     let mut seen = HashSet::new();
     let mut camps = Vec::new();
     let mut skipped = 0;
-    for e in response.elements {
+    for raw_element in response.elements {
+        let e: Element = serde_json::from_value(raw_element.clone())?;
         let t = &e.tags;
         let coords = e
             .lat
             .zip(e.lon)
-            .or_else(|| e.center.map(|c| (c.lat, c.lon)));
+            .or_else(|| e.center.as_ref().map(|c| (c.lat, c.lon)));
         let name = t.get("name").map(|s| s.trim()).filter(|s| !s.is_empty());
         if !matches!(e.kind.as_str(), "node" | "way" | "relation")
             || t.get("tourism").map(String::as_str) != Some("camp_site")
-            || t.get("backcountry").map(String::as_str) == Some("yes")
-            || matches!(
-                t.get("camp_site").map(String::as_str),
-                Some("basic" | "wild")
-            )
-            || t.get("informal").map(String::as_str) == Some("yes")
-            || t.get("access").map(String::as_str) == Some("no")
-            || name.is_none()
             || coords.is_none()
         {
             skipped += 1;
@@ -149,7 +143,8 @@ fn parse(bytes: &[u8]) -> Result<Vec<Camp>, Box<dyn Error>> {
         .collect();
         camps.push(Camp {
             external,
-            name: name.unwrap().into(),
+            name: name.map(str::to_owned),
+            raw_element,
             lat,
             lon,
             fields,
@@ -157,7 +152,7 @@ fn parse(bytes: &[u8]) -> Result<Vec<Camp>, Box<dyn Error>> {
         });
     }
     eprintln!(
-        "Validated {} campsites; skipped {} incomplete/out-of-scope records",
+        "Validated {} campsites; skipped {} invalid/non-campsite records",
         camps.len(),
         skipped
     );
@@ -185,7 +180,10 @@ fn apply_transaction(conn: &mut PgConnection, camps: &[Camp]) -> QueryResult<()>
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let before = fingerprint(conn, &id)?;
         // JSON is passed as text and cast by PostgreSQL; no string interpolation of source data.
-        let mut incoming = json!({"name":c.name,"latitude":c.lat,"longitude":c.lon});
+        let mut incoming = json!({"latitude":c.lat,"longitude":c.lon});
+        if let Some(name) = &c.name {
+            incoming["name"] = json!(name);
+        }
         for (k, v) in &c.fields {
             incoming[k] = json!(v);
         }
@@ -194,7 +192,7 @@ fn apply_transaction(conn: &mut PgConnection, camps: &[Camp]) -> QueryResult<()>
             provenance[key] = json!({"source":"openstreetmap","external_id":c.external,"checked_at":chrono::Utc::now().to_rfc3339()});
         }
         diesel::sql_query("INSERT INTO campsites(id,name,latitude,longitude) VALUES($1::uuid,$2,$3,$4) ON CONFLICT(id) DO NOTHING")
- .bind::<Text,_>(&id).bind::<Text,_>(&c.name).bind::<Double,_>(c.lat).bind::<Double,_>(c.lon).execute(conn)?;
+ .bind::<Text,_>(&id).bind::<Nullable<Text>,_>(&c.name).bind::<Double,_>(c.lat).bind::<Double,_>(c.lon).execute(conn)?;
         // Only update fields owned by this source (or missing in the catalog).
         for key in [
             "name",
@@ -240,8 +238,8 @@ fn apply_transaction(conn: &mut PgConnection, camps: &[Camp]) -> QueryResult<()>
                 provenance[*key] = json!({"source":"openstreetmap","external_id":c.external,"checked_at":chrono::Utc::now().to_rfc3339()});
             }
         }
-        diesel::sql_query("INSERT INTO campsite_sources(campsite_id,source,external_id,source_url,field_provenance) VALUES($1::uuid,'openstreetmap',$2,$3,$4::jsonb) ON CONFLICT(source,external_id) DO UPDATE SET field_provenance=campsite_sources.field_provenance || EXCLUDED.field_provenance,checked_at=now()")
- .bind::<Text,_>(&id).bind::<Text,_>(&c.external).bind::<Text,_>(format!("https://www.openstreetmap.org/{}",c.external)).bind::<Text,_>(provenance.to_string()).execute(conn)?;
+        diesel::sql_query("INSERT INTO campsite_sources(campsite_id,source,external_id,source_url,field_provenance,raw_element) VALUES($1::uuid,'openstreetmap',$2,$3,$4::jsonb,$5::jsonb) ON CONFLICT(source,external_id) DO UPDATE SET field_provenance=campsite_sources.field_provenance || EXCLUDED.field_provenance,checked_at=now(),raw_element=EXCLUDED.raw_element")
+ .bind::<Text,_>(&id).bind::<Text,_>(&c.external).bind::<Text,_>(format!("https://www.openstreetmap.org/{}",c.external)).bind::<Text,_>(provenance.to_string()).bind::<Text,_>(c.raw_element.to_string()).execute(conn)?;
         let after = fingerprint(conn, &id)?;
         match before {
             None => inserted += 1,
@@ -319,7 +317,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut possible = 0;
     for (i, a) in camps.iter().enumerate() {
         for b in &camps[..i] {
-            if a.name.to_lowercase() == b.name.to_lowercase()
+            if a.name
+                .as_ref()
+                .zip(b.name.as_ref())
+                .map(|(a, b)| a.to_lowercase() == b.to_lowercase())
+                .unwrap_or(false)
                 && (a.lat - b.lat).abs() < 0.01
                 && (a.lon - b.lon).abs() < 0.01
             {
@@ -369,7 +371,7 @@ mod tests {
         );
     }
     #[test]
-    fn invalid_coordinates_and_informal_sites_are_skipped() {
+    fn informal_sites_are_preserved_and_invalid_coordinates_are_skipped() {
         let base = json!({"type":"node","id":7,"lat":44,"lon":20,"tags":{"name":"Test fixture","tourism":"camp_site"}});
         for (key, value) in [
             ("informal", "yes"),
@@ -379,11 +381,10 @@ mod tests {
         ] {
             let mut e = base.clone();
             e["tags"][key] = json!(value);
-            assert!(
-                parse(&serde_json::to_vec(&json!({"elements":[e]})).unwrap())
-                    .unwrap()
-                    .is_empty()
-            );
+            let records =
+                parse(&serde_json::to_vec(&json!({"elements":[e.clone()]})).unwrap()).unwrap();
+            assert_eq!(records.len(), 1);
+            assert_eq!(records[0].raw_element["tags"], e["tags"]);
         }
         let mut e = base;
         e["lat"] = json!(100);

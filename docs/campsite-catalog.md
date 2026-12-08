@@ -15,6 +15,8 @@ The approved first slice adds six tables through the additive Diesel migration
 Foreign keys prevent orphan records. Deletions do not cascade. The importer uses
 parameterized SQL through the existing Diesel dependency. The generated-style
 Diesel schema is included for future application queries; this phase adds no HTTP API.
+A follow-up additive migration, `2026-12-08-130000_preserve_all_campsite_records`,
+permits unnamed records and adds nullable JSONB `raw_element` to source rows.
 No new service, dependency, PostGIS extension or runtime credential is required.
 `default-run = "backend"` preserves existing `cargo run` commands after adding a second binary.
 
@@ -39,13 +41,14 @@ target/debug/import_campsites --endpoint https://overpass.kumi.systems/api/inter
 ```
 
 The fixed query selects `tourism=camp_site` inside the OSM Serbia administrative
-area (`ISO3166-1=RS`, `admin_level=2`). Names and finite valid coordinates are required.
+area (`ISO3166-1=RS`, `admin_level=2`). Names are optional; finite valid coordinates are required.
 Ways and relations use Overpass center coordinates, which are representative points,
 not guaranteed entrances or points within complex polygons.
-Explicit `backcountry=yes`, `informal=yes`, `access=no` and `camp_site=basic/wild`
-records are excluded. Remaining records are source-listed campsite candidates,
-not independently verified businesses. OSM cannot guarantee developed facilities,
-current operation, legal registration or complete coverage. Missing names are skipped.
+All source-listed campsite objects are retained, including `backcountry=yes`,
+`informal=yes`, `access=no` and `camp_site=basic/wild` objects. These labels are
+preserved in `campsite_sources.raw_element` for future recommendation filtering.
+Storage does not establish suitability or public access. OSM cannot guarantee developed facilities,
+current operation, legal registration or complete coverage. Missing names are stored as SQL NULL, without invented names.
 
 Mapping: `addr:city`, `addr:state`, `description`, `website`/`contact:website`;
 `toilets`, `shower`, `parking`, `electricity`, `refrigerator`, `drinking_water`,
@@ -107,7 +110,9 @@ Data: © OpenStreetMap contributors, available under the
 Keep attribution with exported catalogs and display it when showing OSM-derived
 camp data. Public distribution of an adapted database must follow applicable ODbL
 share-alike requirements. See the [OSMF attribution guidelines](https://osmfoundation.org/wiki/Attribution_Guidelines).
-Source URLs are persisted for every imported campsite. Do not claim OSM endorses
+Source URLs and complete original OSM elements are persisted for every imported campsite.
+Contact, rental and price tags are preserved in raw data even where dedicated
+normalization is not yet implemented. Do not claim OSM endorses
 this application.
 
 ## Verification and handoff
@@ -124,10 +129,48 @@ It verifies migration, dry-run, repeated import, null preservation, explicit upd
 source priority and transaction rollback using a synthetic fixture.
 No existing application database is used. No down migration is run automatically.
 
-December 8, 2026: initial focused unit and isolated database checks passed.
-Live retrieval from overpass-api.de failed with HTTP 406; the alternative Kumi
-endpoint returned an HTML runtime error. Neither response was accepted as seed data.
-Real-data coverage and initial real import remain unverified until a public
-Overpass endpoint returns a valid response. No production database, commit or push
-was performed. Next step: review changes and repeat live dry-run, followed by an
-isolated real-data import before applying to any existing database.
+## Phase 1 completion — December 8, 2026
+
+The user approved retaining all source objects, including unnamed and previously
+excluded campsites. Original export: `tmp/serbia-campsites.json` (127 objects), SHA-256:
+`8debfbb0555064da100837e5303e7c0efd44d84ae72034690f6895faa464f2c2`.
+The file is unchanged. No derived or filtered JSON exports are maintained.
+
+```sh
+python3 scripts/check_campsite_catalog.py --input tmp/serbia-campsites.json
+```
+
+Verified both in an isolated PostgreSQL 17 database and in the existing
+`weatherapp-postgres-1` / `weather_app_db` database:
+
+- Both catalog migrations applied successfully.
+- First import: 127 new source objects, zero skipped; 37 names are SQL NULL.
+- Repeat import: zero new, zero updated, 127 unchanged.
+- Complete raw source objects round-trip without loss of fields or unknown tags.
+- Original UUIDs, source identities and campsite values remain stable on repeat.
+- In the isolated test, an empty subsequent response does not delete records.
+- Existing application audit-log count is unchanged after migration and import.
+- Contacts, rentals and prices remain in raw source data; their dedicated tables
+  are empty until extraction rules are implemented.
+
+Two possible duplicate pairs remain intentionally separate:
+`node/9022858017` / `way/974379155` (Kamp Kovčica), and
+`node/11202169308` / `way/1526695453` (Kamp KAZALO).
+The 127 count represents OSM source objects, not verified unique businesses.
+
+Focused importer unit tests, synthetic integration checks, real-export integration
+checks, backend cargo check, Python syntax and Git whitespace checks passed.
+Existing compiler warnings remain. Live Overpass connectivity remains unverified:
+the main endpoint returned HTTP 406 and Kumi returned an HTML runtime error;
+the user obtained the valid export through Overpass Turbo.
+
+The existing PostgreSQL container was started for the approved import and remains
+running; other application services were not started or recreated. A pre-migration
+logical backup was saved privately at
+`/tmp/weatherapp-pre-catalog-w9m_vb4k/database.dump` (temporary local storage,
+not committed, not a long-term backup). Temporary test containers were removed.
+
+Phase 1 catalog persistence is complete for review. Next slice: city selection,
+map radius and backend geographic search. Catalog inclusion must not automatically
+imply that a site meets the product's developed-campsite requirements; future
+filtering must consider the retained source labels and unknown facts.

@@ -15,7 +15,7 @@ diesel::table! {
 diesel::table! {
     campsites (id) {
         id -> Uuid,
-        name -> Text,
+        name -> Nullable<Text>,
         city -> Nullable<Text>,
         region -> Nullable<Text>,
         latitude -> Float8,
@@ -35,6 +35,7 @@ diesel::table! {
         external_id -> Text,
         source_url -> Text,
         field_provenance -> Jsonb,
+        raw_element -> Nullable<Jsonb>,
         checked_at -> Timestamptz,
     }
 }

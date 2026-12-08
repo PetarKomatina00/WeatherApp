@@ -55,13 +55,22 @@ itself was not run against the live stack. Existing compiler warnings remain.
 No database, live provider or running application deployment was changed. Commit
 and push of this cleanup await the user's explicit approval.
 
-## Phase 1 implementation
+## Phase 1 delivery
 
-The catalog migration, offline/live import command and isolated database check are
-implemented. See [catalog operation and verification](campsite-catalog.md). Live seed
-population is pending a successful Overpass response; the existing database has
-not been migrated. Approved UI defaults: locked current arrival date in
-Europe/Belgrade, selectable departure, 25 km initial radius and 200 km maximum.
-Weather uses the free five-day forecast relative to query time, covering only
-available stay dates. AI must receive all relevant backend candidate facts and
-user preferences; no AI integration is implemented in phase 1.
+The catalog, migration and repeatable import have been delivered. Following the
+user's updated instruction, all 127 OSM objects from the original export are
+stored, including 37 unnamed records and previously excluded basic/informal sites.
+Original raw source objects are retained, and possible duplicates remain separate.
+Both catalog migrations and two imports were verified in the existing application
+database, with no new rows or changes on repeat. See
+[catalog operation and completed-phase verification](campsite-catalog.md).
+
+Next slice: city selection, map radius and geographic search. UI defaults:
+locked current arrival date in Europe/Belgrade, selectable departure, 25 km initial
+radius and 200 km maximum. Weather uses the free five-day forecast relative to
+query time and covers only available stay dates. AI must receive all relevant
+backend candidate facts and user preferences. These later slices are not implemented.
+
+Provide a delivery report when a whole phase is finished, rather than creating
+an additional report for every small change or commit. The user has authorized
+committing completed changes and pushing them to main.
