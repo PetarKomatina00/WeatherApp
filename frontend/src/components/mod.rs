@@ -1,3 +1,4 @@
+pub mod camping_planner;
 pub mod chat;
 pub mod front_image;
 pub mod input_button;

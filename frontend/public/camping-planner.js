@@ -1,0 +1,127 @@
+/* Leaflet bridge. Source strings are rendered as text, never HTML. */
+(() => {
+  const widgets = new WeakMap();
+  const text = (tag, value, className) => {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  };
+  window.unmountCampingPlanner = host => {
+    const widget = widgets.get(host);
+    if (widget) { widget.abort(); widget.map.remove(); widgets.delete(host); }
+    host.replaceChildren();
+  };
+  window.mountCampingPlanner = (host, backend) => {
+    window.unmountCampingPlanner(host);
+    if (!window.L) { host.append(text('p', 'Mapa trenutno nije dostupna.', 'camping-error')); return; }
+    host.innerHTML = `
+      <header><p class="camping-eyebrow">Kampovanje u Srbiji</p><h2>Pronađite svoje mesto u prirodi</h2>
+      <p>Izaberite grad i proširite krug. Pretraga počinje tek kada pritisnete dugme.</p></header>
+      <form class="camping-form">
+        <label>Grad<select name="city" required disabled><option value="">Učitavanje gradova…</option></select></label>
+        <label>Radijus (km)<input name="radius" type="number" min="1" max="200" step="0.1" value="25" required></label>
+        <label>Dolazak<input name="arrival" type="date" disabled></label>
+        <label>Odlazak<input name="departure" type="date" required></label>
+        <button type="submit" disabled>Pronađi kampove</button>
+      </form>
+      <p class="camping-help">Dolazak je danas, prema vremenu u Srbiji. Radijus je vazdušna udaljenost od centra grada (1–200 km). Povucite kružnu ručicu na ivici mape.</p>
+      <p class="camping-status" role="status" aria-live="polite"></p>
+      <div class="camping-map" aria-label="Mapa kampova i radijusa pretrage"></div>
+      <p class="camping-map-warning" role="status"></p>
+      <p class="camping-help">Katalog sadrži i neproverena mesta. Prikaz ne potvrđuje uređenost, pristup ni slobodna mesta; kontaktirajte kamp pre polaska.</p>
+      <div class="camping-results"></div>`;
+    const form = host.querySelector('form');
+    const cityInput = form.elements.city, radiusInput = form.elements.radius;
+    const arrival = form.elements.arrival, departure = form.elements.departure;
+    const submit = form.querySelector('button');
+    const status = host.querySelector('.camping-status');
+    const results = host.querySelector('.camping-results');
+    const map = L.map(host.querySelector('.camping-map')).setView([44.1,20.8],7);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).on('tileerror', () => { host.querySelector('.camping-map-warning').textContent = 'Podloga mape nije učitana. Forma i pretraga su i dalje dostupne.'; }).addTo(map);
+    const circle = L.circle([44.8125,20.4612], {radius:25000,color:'#246b55',fillOpacity:0.09}).addTo(map);
+    const markers = L.layerGroup().addTo(map);
+    const centerMarker = L.circleMarker(circle.getLatLng(),{radius:5,color:'#246b55'}).addTo(map);
+    const handle = L.marker(circle.getLatLng(), {draggable:true,icon:L.divIcon({className:'camping-radius-handle',html:'<span aria-hidden="true">↔</span>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map);
+    const line = L.polyline([], {color:'#246b55',dashArray:'5 5',weight:2}).addTo(map);
+    const label = L.tooltip({permanent:true,direction:'center',className:'camping-distance-label'}).setLatLng(circle.getLatLng()).addTo(map);
+    let cities = [], current = null, radius = 25, controller = null, sequence = 0, alive = true;
+    const startup = new AbortController();
+    widgets.set(host,{map,abort:()=>{alive=false;startup.abort();controller?.abort();}});
+    const setStatus = (message, error=false) => {status.textContent=message;status.classList.toggle('camping-error',error);};
+    const invalidate = () => {
+      sequence++; controller?.abort(); controller=null;
+      markers.clearLayers();results.replaceChildren();submit.disabled=!current;
+      setStatus(current?'Pritisnite „Pronađi kampove” za izabranu oblast.':'Izaberite grad.');
+    };
+    const east = (center, km) => {
+      const lat=center.lat*Math.PI/180, lon=center.lng*Math.PI/180, arc=km/6371;
+      return L.latLng(Math.asin(Math.sin(lat)*Math.cos(arc))*180/Math.PI,
+        (lon+Math.atan2(Math.sin(arc)*Math.cos(lat),Math.cos(arc)-Math.sin(lat)**2))*180/Math.PI);
+    };
+    const draw = (fit=false) => {
+      const center=circle.getLatLng(), edge=east(center,radius);
+      circle.setRadius(radius*1000);handle.setLatLng(edge);centerMarker.setLatLng(center);
+      line.setLatLngs([center,edge]);label.setLatLng(east(center,radius/2)).setContent(`${radius.toFixed(1)} km`);
+      if(fit) map.fitBounds(circle.getBounds(),{padding:[25,25]});
+    };
+    draw();
+    handle.on('drag',()=>{
+      radius=Math.round(Math.min(200,Math.max(1,circle.getLatLng().distanceTo(handle.getLatLng())/1000))*10)/10;
+      radiusInput.value=String(radius);invalidate();draw();
+    });
+    radiusInput.addEventListener('input',()=>{
+      invalidate();
+      if(radiusInput.validity.valid){radius=Number(radiusInput.value);draw(true);}
+    });
+    cityInput.addEventListener('change',()=>{
+      current=cities.find(city=>city.id===cityInput.value)||null;
+      invalidate();if(current){circle.setLatLng([current.latitude,current.longitude]);draw(true);}
+    });
+    departure.addEventListener('input',invalidate);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();if(!current || !form.reportValidity())return;
+      controller?.abort();controller=new AbortController();const version=++sequence;
+      submit.disabled=true;markers.clearLayers();results.replaceChildren();setStatus('Tražimo kampove…');
+      const request={city_id:current.id,radius_km:Number(radiusInput.value),arrival:arrival.value,departure:departure.value};
+      try {
+        const response=await fetch(`${backend.replace(/\/$/,'')}/camping/search`,{
+          method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
+          body:JSON.stringify(request),signal:controller.signal
+        });
+        const payload=await response.json();
+        if(!response.ok)throw new Error(payload.error||'Pretraga nije uspela. Pokušajte ponovo.');
+        if(!alive || version!==sequence)return;
+        setStatus(payload.campsites.length?`Pronađeno mesta: ${payload.campsites.length}.`:'Nema kampova u izabranom krugu. Povećajte radijus ili izaberite drugi grad.');
+        results.append(text('h3',`Rezultati: ${payload.city.name} · ${payload.radius_km} km`));
+        for(const camp of payload.campsites){
+          const name=camp.name||'Kamp bez naziva';
+          const card=text('article','', 'camping-result');card.append(text('h4',name));
+          card.append(text('p',`${camp.distance_km.toFixed(1)} km od centra grada`));
+          for(const restriction of camp.restrictions)card.append(text('p',restriction,'camping-restriction'));
+          if(!camp.restrictions.length)card.append(text('p','Ograničenja pristupa nisu navedena; pristup nije potvrđen.','camping-help'));
+          const marker=L.circleMarker([camp.latitude,camp.longitude],{radius:7,color:'#174e79',fillOpacity:0.85}).addTo(markers);
+          marker.bindPopup(text('span',name));
+          const focus=text('button','Prikaži na mapi');focus.type='button';focus.addEventListener('click',()=>{map.panTo(marker.getLatLng());marker.openPopup();});card.append(focus);
+          if(camp.source_url && /^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/\d+$/.test(camp.source_url)){
+            const link=text('a','Izvor: OpenStreetMap');link.href=camp.source_url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
+          }
+          results.append(card);
+        }
+      } catch(error){if(alive && version===sequence && error.name!=='AbortError')setStatus(error.message||'Pretraga trenutno nije dostupna.',true);}
+      finally {if(alive && version===sequence){submit.disabled=false;controller=null;}}
+    });
+    fetch(`${backend.replace(/\/$/,'')}/camping/options`,{signal:startup.signal,credentials:'include'})
+      .then(async response=>{if(!response.ok)throw new Error('Gradovi trenutno nisu dostupni. Osvežite stranicu.');return response.json();})
+      .then(options=>{
+        if(!alive)return;cities=options.cities;cityInput.replaceChildren();
+        for(const city of cities){const option=text('option',city.name);option.value=city.id;cityInput.append(option);}
+        arrival.value=options.today;
+        const next=new Date(`${options.today}T12:00:00Z`);next.setUTCDate(next.getUTCDate()+1);
+        departure.min=next.toISOString().slice(0,10);departure.value=departure.min;
+        cityInput.disabled=false;cityInput.dispatchEvent(new Event('change'));
+      }).catch(error=>{if(alive && error.name!=='AbortError')setStatus(error.message,true);});
+  };
+})();

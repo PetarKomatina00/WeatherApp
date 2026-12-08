@@ -11,6 +11,8 @@
 # Ignore generated WebAssembly and JavaScript artifacts (if built outside of pkg/)
 *.wasm
 *.js
+# Hand-written map bridge and vendored runtime assets are source files.
+!/frontend/public/**/*.js
 
 # Ignore Node modules if you have any (e.g., for bundling or tooling)
 /node_modules/

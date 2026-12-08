@@ -82,6 +82,8 @@ async fn main() -> Result<(), rocket::Error> {
             "/backend",
             routes![
                 rocket_routes::weather_route::get_weather_api,
+                rocket_routes::camping_route::options,
+                rocket_routes::camping_route::search,
                 lab::session,
                 lab::create_run,
                 lab::run_request,

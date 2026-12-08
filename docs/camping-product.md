@@ -74,3 +74,11 @@ backend candidate facts and user preferences. These later slices are not impleme
 Provide a delivery report when a whole phase is finished, rather than creating
 an additional report for every small change or commit. The user has authorized
 committing completed changes and pushing them to main.
+
+## Phase 2 delivery
+
+City/radius discovery, dates and map/list results are implemented and verified.
+See [geographic search behavior, limits and phase verification](camping-search.md).
+The initial catalog supports 27 city centers without an external geocoder.
+Search currently includes all stored source objects with visible restriction labels.
+Equipment filters, scoring, weather and AI comparison remain future phases.

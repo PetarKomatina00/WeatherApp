@@ -1,0 +1,98 @@
+# Phase 2: geographic campsite discovery
+
+## Delivered behavior
+
+The home page now includes a Yew-mounted Leaflet planner. Choose one of 27
+supported Serbian cities, set a radius (default 25 km, range 1–200 km), and choose
+a departure date. Arrival is locked to today's date in Europe/Belgrade. Departure
+must be later than arrival. Changing a control clears old results; only the
+explicit search button sends a campsite-search request.
+
+The draggable edge handle and numeric radius input control the same circle.
+A radial line displays kilometers. Results appear as map markers and distance-sorted
+cards. An unnamed source object is displayed as `Kamp bez naziva`; stored names
+are not modified. Cards show known OSM access/type labels and source attribution.
+The catalog intentionally includes all imported records, including informal,
+basic, restricted and possible duplicate source objects. Unknown access is not
+presented as confirmed public access. No booking availability is inferred.
+
+The initial city list is a local, curated set of representative city centers in
+`camping_route::cities`; it is not a complete settlement directory, municipal
+boundary dataset, or address geocoder. Additional cities require a code update.
+The radius may cross national boundaries; search uses the Serbia-imported catalog.
+
+## Contracts and implementation
+
+- `GET /backend/camping/options`: backend-local date and supported city centers.
+- `POST /backend/camping/search`: `city_id`, `radius_km`, `arrival`, `departure`.
+- Response: selected city/dates/radius and campsite IDs, optional names,
+  coordinates, unrounded distance in km, source URLs and restriction labels.
+- Validation failures return JSON with HTTP 400; malformed JSON returns Rocket's
+  HTTP 422. Database failures return HTTP 503 without database diagnostics.
+
+The backend resolves city coordinates itself, rejecting arbitrary city IDs.
+PostgreSQL computes the current date using the named Europe/Belgrade timezone,
+including DST. A page left open across midnight must be refreshed after the
+backend rejects yesterday's arrival. Search is public, read-only and does not
+call AI, weather, Overpass or geocoding providers.
+
+For the current 127-object catalog, the backend loads the small catalog through
+its existing Diesel pool and computes Haversine distances with Earth radius
+6,371 km. Exact distance is used for inclusion and ordering; UI rounding does not
+affect filtering. Equal-distance ties use stable internal IDs. This is a simple
+linear scan; a materially larger catalog should use indexed spatial queries.
+All matching source objects are returned; the five-candidate recommendation limit
+belongs to the later ranking phase.
+
+Shared Rust contracts live in `shared/src/camping.rs`. Leaflet 1.9.4 is vendored
+with its BSD license under `frontend/public/vendor/leaflet`. A small Yew component
+owns widget mounting and cleanup; `camping-planner.js` owns only that widget's DOM,
+form events, request cancellation and Leaflet layers. Changing controls aborts
+in-flight searches and stale responses cannot replace newer state. Source strings
+are rendered with textContent, not interpolated HTML.
+
+Map imagery uses the public OSM raster endpoint with visible attribution and
+normal browser caching/referrer behavior. There is no tile prefetch or offline
+map feature. Tile availability is best-effort; a failure message leaves the form
+and results usable. Follow the [OSMF tile policy](https://operations.osmfoundation.org/policies/tiles/)
+and [Leaflet API](https://leafletjs.com/reference.html) when changing the map.
+
+## Reproduce verification
+
+```sh
+cargo test --locked -p backend --bin backend camping_route --offline
+cargo test --locked -p backend --bin backend product_scope_test --offline
+cargo check --locked -p frontend --target wasm32-unknown-unknown --offline
+python3 scripts/check_campsite_catalog.py --input tmp/serbia-campsites.json --search-api
+```
+
+The database check imports the original export into a disposable PostgreSQL 17
+container, then runs the ignored Rocket HTTP test using TEST_CAMPING_DATABASE_URL.
+It does not use the application's database. It verifies API success, sorted and
+bounded results, unnamed records, invalid radius/dates and malformed JSON.
+Unit tests cover spherical-distance boundary behavior and validation.
+
+```sh
+cd frontend
+trunk build --release --dist /tmp/weather-camping-dist
+cd ..
+NODE_PATH=<directory-containing-playwright> node tests/integration/camping_ui/check.cjs /tmp/weather-camping-dist
+NODE_PATH=<directory-containing-playwright> node tests/integration/lab_ui/check.cjs /tmp/weather-camping-dist
+```
+
+The camping test may also run without a dist argument for a standalone widget.
+Browser tests use real Leaflet and controlled API fixtures. Tile requests are
+blocked to avoid automated traffic to community servers. This verifies widget and
+WASM integration, not live tile availability or a deployed frontend-to-backend path.
+
+Verified December 8, 2026: backend unit/API regression tests, isolated PostgreSQL
+HTTP integration, frontend WASM check, release Trunk build, new full-app camping
+browser test and existing lab/chat/logout browser suite passed. Python syntax,
+JavaScript syntax and Git whitespace checks passed. Existing compiler warnings
+remain. No database migration or campsite data change is needed for this phase.
+Running application services were not rebuilt or recreated. Deploy updated frontend
+and backend images together using the established deployment workflow to expose
+these endpoints in the normal stack.
+
+Next phase: equipment/amenity requirements, confirmed versus approximate matches,
+and backend scoring. Weather, AI comparison and crawling remain later slices.

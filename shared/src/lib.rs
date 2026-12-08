@@ -1,3 +1,4 @@
+pub mod camping;
 /*
     -- Your SQL goes here
 CREATE TABLE weather(

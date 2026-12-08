@@ -169,6 +169,7 @@ pub fn home() -> Html {
                 Callback::from(move |_| is_login_modal_open.set(false))
             }/>
         }
+        <crate::components::camping_planner::CampingPlanner />
         <div class="background-image-section">
             if *is_loading_handle{
 

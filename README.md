@@ -8,8 +8,9 @@ single-flight events from three backends on `/lab`. See [setup and verification]
 
 Product direction: campsite recommendations in Serbia, based on dates, equipment,
 location and required amenities. Route planning and origin/destination entry have
-been retired. The recommendation and campsite enrichment workflow is planned,
-not implemented. See [product scope and next steps](docs/camping-product.md).
+been retired. A geographic campsite search is implemented with city selection, a draggable
+radius and map/list results; see [search behavior and verification](docs/camping-search.md).
+Recommendation scoring and campsite enrichment remain planned. See [product scope and next steps](docs/camping-product.md).
 
 NGINX learning setup: the production Compose file places an HTTP reverse proxy
 in front of three backend instances using round robin. Responses identify their

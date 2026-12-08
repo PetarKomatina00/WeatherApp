@@ -80,7 +80,10 @@ def verify_real_input(path, env):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, help='Verify a real OSM export instead of synthetic fixtures')
+    parser.add_argument('--search-api', action='store_true', help='Also verify geographic HTTP endpoints against the isolated real catalog')
     args = parser.parse_args()
+    if args.search_api and not args.input:
+        parser.error('--search-api requires --input')
     subprocess.run(['cargo', 'build', '--locked', '-p', 'backend', '--bin', 'import_campsites', '--offline'], cwd=ROOT, check=True)
     docker('run', '-d', '--rm', '--name', NAME, '-e', 'POSTGRES_PASSWORD=catalog-test-only', '-p', '127.0.0.1::5432', 'postgres:17')
     try:
@@ -96,6 +99,11 @@ def main():
         env = dict(os.environ, DATABASE_URL=f'postgres://postgres:catalog-test-only@127.0.0.1:{port}/postgres')
         if args.input is not None:
             verify_real_input(args.input, env)
+            if args.search_api:
+                test_env = dict(env, TEST_CAMPING_DATABASE_URL=env['DATABASE_URL'])
+                subprocess.run(['cargo','test','--locked','-p','backend','--bin','backend','--offline',
+                    'rocket_routes::camping_route::tests::postgres_http_search','--','--ignored','--exact'],
+                    cwd=ROOT, env=test_env, check=True)
             return
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'fixture.json'
