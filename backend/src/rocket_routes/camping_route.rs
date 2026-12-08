@@ -70,6 +70,271 @@ struct CatalogRow {
     source_url: Option<String>,
     #[diesel(sql_type=Nullable<Text>)]
     tags: Option<String>,
+    #[diesel(sql_type=Nullable<Text>)]
+    city: Option<String>,
+    #[diesel(sql_type=Nullable<Text>)]
+    region: Option<String>,
+    #[diesel(sql_type=Nullable<Text>)]
+    description: Option<String>,
+    #[diesel(sql_type=Nullable<Text>)]
+    website: Option<String>,
+    #[diesel(sql_type=Nullable<Text>)]
+    amenities: Option<String>,
+    #[diesel(sql_type=Nullable<Text>)]
+    contacts: Option<String>,
+}
+fn safe_website(value: &str) -> Option<String> {
+    let url = reqwest::Url::parse(value.trim()).ok()?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    Some(url.to_string())
+}
+fn card_amenities(value: Option<&str>) -> Vec<CampsiteAmenity> {
+    let fields: serde_json::Value = value
+        .and_then(|v| serde_json::from_str(v).ok())
+        .unwrap_or_default();
+    [
+        ("has_toilet", "Toalet"),
+        ("has_shower", "Tuš"),
+        ("has_parking", "Parking"),
+        ("has_electricity", "Struja"),
+        ("has_wifi", "Wi-Fi"),
+        ("has_refrigerator", "Frižider"),
+        ("has_drinking_water", "Pijaća voda"),
+        ("is_pet_friendly", "Ljubimci"),
+    ]
+    .into_iter()
+    .map(|(key, label)| CampsiteAmenity {
+        key: key.into(),
+        label: label.into(),
+        available: fields[key].as_bool(),
+    })
+    .collect()
+}
+fn contact_key(contact: &CampsiteContact) -> String {
+    if contact.kind == "phone" {
+        let digits: String = contact.value.chars().filter(char::is_ascii_digit).collect();
+        format!("phone:{}", digits.strip_prefix("00").unwrap_or(&digits))
+    } else {
+        format!("email:{}", contact.value.trim().to_lowercase())
+    }
+}
+fn unique_contacts(contacts: Vec<CampsiteContact>) -> Vec<CampsiteContact> {
+    let mut seen = std::collections::HashSet::new();
+    let mut result = Vec::new();
+    for contact in contacts {
+        if !matches!(contact.kind.as_str(), "phone" | "email") {
+            continue;
+        }
+        for value in contact
+            .value
+            .split(';')
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
+            let item = CampsiteContact {
+                kind: contact.kind.clone(),
+                value: value.into(),
+            };
+            if seen.insert(contact_key(&item)) {
+                result.push(item);
+            }
+        }
+    }
+    result
+}
+fn card_contacts(value: Option<&str>, tags: &serde_json::Value) -> Vec<CampsiteContact> {
+    let mut contacts: Vec<CampsiteContact> = value
+        .and_then(|v| serde_json::from_str(v).ok())
+        .unwrap_or_default();
+    for (kind, keys) in [
+        (
+            "phone",
+            vec!["phone", "contact:phone", "mobile", "contact:mobile"],
+        ),
+        ("email", vec!["email", "contact:email"]),
+    ] {
+        for key in keys {
+            if let Some(value) = tags[key].as_str() {
+                contacts.push(CampsiteContact {
+                    kind: kind.into(),
+                    value: value.into(),
+                });
+            }
+        }
+    }
+    unique_contacts(contacts)
+}
+fn normalized_name(value: &str) -> String {
+    let cyrillic = "абвгдђежзијклљмнњопрстћуфхцчџш";
+    let latin = [
+        "a", "b", "v", "g", "d", "dj", "e", "z", "z", "i", "j", "k", "l", "lj", "m", "n", "nj",
+        "o", "p", "r", "s", "t", "c", "u", "f", "h", "c", "c", "dz", "s",
+    ];
+    let mut result = String::new();
+    for c in value.to_lowercase().chars() {
+        if let Some(index) = cyrillic.chars().position(|item| item == c) {
+            result.push_str(latin[index]);
+        } else {
+            match c {
+                'č' | 'ć' => result.push('c'),
+                'š' => result.push('s'),
+                'ž' => result.push('z'),
+                'đ' => result.push_str("dj"),
+                _ if c.is_alphanumeric() => result.push(c),
+                _ => {}
+            }
+        }
+    }
+    result
+}
+struct DiscoveryCandidate {
+    card: NearbyCampsite,
+    names: Vec<String>,
+    operator: Option<String>,
+}
+fn same_campsite(a: &DiscoveryCandidate, b: &DiscoveryCandidate) -> bool {
+    if distance_km(
+        a.card.latitude,
+        a.card.longitude,
+        b.card.latitude,
+        b.card.longitude,
+    ) > 0.25
+    {
+        return false;
+    }
+    if !a
+        .names
+        .iter()
+        .any(|name| !name.is_empty() && b.names.contains(name))
+    {
+        return false;
+    }
+    let host = |site: &Option<String>| {
+        site.as_deref()
+            .and_then(|s| reqwest::Url::parse(s).ok())
+            .and_then(|url| {
+                url.host_str()
+                    .map(|host| host.trim_start_matches("www.").to_lowercase())
+            })
+    };
+    let website = host(&a.card.website)
+        .zip(host(&b.card.website))
+        .is_some_and(|(a, b)| a == b);
+    let contact = a.card.contacts.iter().any(|a| {
+        b.card
+            .contacts
+            .iter()
+            .any(|b| contact_key(a) == contact_key(b))
+    });
+    let operator = a
+        .operator
+        .as_ref()
+        .zip(b.operator.as_ref())
+        .is_some_and(|(a, b)| !a.is_empty() && a == b);
+    website || contact || operator
+}
+fn combine_cards(primary: &mut NearbyCampsite, other: NearbyCampsite) {
+    if primary.description.is_none() {
+        primary.description = other.description;
+    }
+    if primary.city.is_none() {
+        primary.city = other.city;
+    }
+    if primary.region.is_none() {
+        primary.region = other.region;
+    }
+    if primary.website.is_none() {
+        primary.website = other.website;
+    }
+    primary.contacts.extend(other.contacts);
+    primary.contacts = unique_contacts(std::mem::take(&mut primary.contacts));
+    for amenity in &mut primary.amenities {
+        if let Some(other) = other.amenities.iter().find(|a| a.key == amenity.key) {
+            amenity.available = match (amenity.available, other.available) {
+                (Some(a), Some(b)) if a != b => None,
+                (None, value) => value,
+                (value, _) => value,
+            };
+        }
+    }
+    for restriction in other.restrictions {
+        if !primary.restrictions.contains(&restriction) {
+            primary.restrictions.push(restriction);
+        }
+    }
+    for source in other.source_urls {
+        if !primary.source_urls.contains(&source) {
+            primary.source_urls.push(source);
+        }
+    }
+}
+fn deduplicate(mut candidates: Vec<DiscoveryCandidate>) -> Vec<NearbyCampsite> {
+    // Prefer an area representation, then stable ID. Match all group members to
+    // avoid joining a chain of nearby but distinct campsites through one record.
+    candidates.sort_by(|a, b| {
+        let area = |c: &DiscoveryCandidate| {
+            c.card
+                .source_url
+                .as_deref()
+                .is_some_and(|s| s.contains("/way/") || s.contains("/relation/"))
+        };
+        area(b).cmp(&area(a)).then(a.card.id.cmp(&b.card.id))
+    });
+    let mut groups: Vec<Vec<DiscoveryCandidate>> = Vec::new();
+    for candidate in candidates {
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|group| group.iter().all(|member| same_campsite(member, &candidate)))
+        {
+            group.push(candidate);
+        } else {
+            groups.push(vec![candidate]);
+        }
+    }
+    let mut cards = Vec::new();
+    for group in groups {
+        let conflicts: std::collections::HashSet<String> = group
+            .iter()
+            .flat_map(|candidate| candidate.card.amenities.iter().map(|a| a.key.clone()))
+            .filter(|key| {
+                let values: std::collections::HashSet<bool> = group
+                    .iter()
+                    .filter_map(|candidate| {
+                        candidate
+                            .card
+                            .amenities
+                            .iter()
+                            .find(|a| &a.key == key)
+                            .and_then(|a| a.available)
+                    })
+                    .collect();
+                values.len() > 1
+            })
+            .collect();
+        let mut members = group.into_iter();
+        let mut primary = members.next().unwrap().card;
+        for member in members {
+            combine_cards(&mut primary, member.card);
+        }
+        for amenity in &mut primary.amenities {
+            if conflicts.contains(&amenity.key) {
+                amenity.available = None;
+            }
+        }
+        cards.push(primary);
+    }
+    cards.sort_by(|a, b| {
+        a.distance_km
+            .total_cmp(&b.distance_km)
+            .then(a.id.cmp(&b.id))
+    });
+    cards
 }
 fn nearby(
     conn: &mut PgConnection,
@@ -77,7 +342,7 @@ fn nearby(
     radius: f64,
 ) -> QueryResult<Vec<NearbyCampsite>> {
     // The small imported catalog is evaluated once per explicit search. No provider calls.
-    let rows=diesel::sql_query("SELECT c.id::text,c.name,c.latitude,c.longitude,s.source_url,(s.raw_element->'tags')::text AS tags FROM campsites c LEFT JOIN LATERAL (SELECT source_url,raw_element FROM campsite_sources WHERE campsite_id=c.id AND source='openstreetmap' ORDER BY external_id LIMIT 1) s ON true").load::<CatalogRow>(conn)?;
+    let rows=diesel::sql_query("SELECT c.id::text,c.name,c.latitude,c.longitude,c.city,c.region,c.description,c.website,s.source_url,(s.raw_element->'tags')::text AS tags,to_jsonb(a)::text AS amenities,(SELECT jsonb_agg(jsonb_build_object('kind',contact_type,'value',value) ORDER BY contact_type,value)::text FROM campsite_contacts WHERE campsite_id=c.id) AS contacts FROM campsites c LEFT JOIN campsite_amenities a ON a.campsite_id=c.id LEFT JOIN LATERAL (SELECT source_url,raw_element FROM campsite_sources WHERE campsite_id=c.id AND source='openstreetmap' ORDER BY external_id LIMIT 1) s ON true").load::<CatalogRow>(conn)?;
     let mut found = Vec::new();
     for row in rows {
         let distance = distance_km(city.latitude, city.longitude, row.latitude, row.longitude);
@@ -107,22 +372,40 @@ fn nearby(
         if let Some(kind) = tags["camp_site"].as_str() {
             restrictions.push(format!("Tip kampa (OSM): {kind}"));
         }
-        found.push(NearbyCampsite {
-            id: row.id,
-            name: row.name,
-            latitude: row.latitude,
-            longitude: row.longitude,
-            distance_km: distance,
-            restrictions,
-            source_url: row.source_url,
+        let names = ["name", "name:sr", "name:sr-Latn", "name:en", "int_name"]
+            .iter()
+            .filter_map(|key| tags[*key].as_str())
+            .map(normalized_name)
+            .chain(row.name.as_deref().map(normalized_name))
+            .collect();
+        let operator = tags["operator"].as_str().map(normalized_name);
+        found.push(DiscoveryCandidate {
+            names,
+            operator,
+            card: NearbyCampsite {
+                id: row.id,
+                name: row.name,
+                latitude: row.latitude,
+                longitude: row.longitude,
+                distance_km: distance,
+                city: row.city,
+                region: row.region,
+                description: row.description,
+                website: row.website.as_deref().and_then(safe_website).or_else(|| {
+                    tags["website"]
+                        .as_str()
+                        .and_then(safe_website)
+                        .or_else(|| tags["contact:website"].as_str().and_then(safe_website))
+                }),
+                amenities: card_amenities(row.amenities.as_deref()),
+                contacts: card_contacts(row.contacts.as_deref(), &tags),
+                restrictions,
+                source_urls: row.source_url.iter().cloned().collect(),
+                source_url: row.source_url,
+            },
         });
     }
-    found.sort_by(|a, b| {
-        a.distance_km
-            .total_cmp(&b.distance_km)
-            .then(a.id.cmp(&b.id))
-    });
-    Ok(found)
+    Ok(deduplicate(found))
 }
 #[utoipa::path(get,path="/camping/options",responses((status=200,body=CampingSearchOptions)))]
 #[get("/camping/options")]
@@ -178,6 +461,91 @@ mod tests {
             arrival: "2026-12-08".into(),
             departure: "2026-12-09".into(),
         }
+    }
+    fn candidate(name: &str, lon: f64, site: Option<&str>, source: &str) -> DiscoveryCandidate {
+        DiscoveryCandidate {
+            names: vec![normalized_name(name)],
+            operator: None,
+            card: NearbyCampsite {
+                id: source.into(),
+                name: Some(name.into()),
+                latitude: 44.878,
+                longitude: lon,
+                distance_km: 10.0,
+                city: None,
+                region: None,
+                description: None,
+                website: site.map(str::to_owned),
+                amenities: card_amenities(None),
+                contacts: vec![],
+                restrictions: vec![],
+                source_url: Some(source.into()),
+                source_urls: vec![source.into()],
+            },
+        }
+    }
+    #[test]
+    fn duplicate_scripts_merge_contacts_and_sources_without_merging_distinct_sites() {
+        let mut area = candidate(
+            "Камп Дунав",
+            20.3558,
+            Some("https://www.campdunav.com/"),
+            "https://www.openstreetmap.org/way/1",
+        );
+        let mut node = candidate(
+            "Kamp Dunav",
+            20.3551,
+            Some("https://campdunav.com/"),
+            "https://www.openstreetmap.org/node/2",
+        );
+        area.card.contacts = card_contacts(
+            None,
+            &serde_json::json!({"phone":"+381 69 8701 878; +381 11 2199072"}),
+        );
+        node.card.contacts = card_contacts(
+            None,
+            &serde_json::json!({"mobile":"+381698701878","email":"reception@campdunav.com"}),
+        );
+        assert!(same_campsite(&area, &node));
+        let distant = candidate(
+            "Kamp Dunav",
+            21.0,
+            Some("https://campdunav.com/"),
+            "distant",
+        );
+        assert!(!same_campsite(&area, &distant));
+        let unrelated = candidate(
+            "Drugi kamp",
+            20.3558,
+            Some("https://campdunav.com/"),
+            "different-name",
+        );
+        assert!(!same_campsite(&area, &unrelated));
+        let no_evidence = candidate("Kamp Dunav", 20.3558, None, "no-evidence");
+        assert!(!same_campsite(&area, &no_evidence));
+        let cards = deduplicate(vec![node, area]);
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0].contacts.len(), 3);
+        assert_eq!(cards[0].source_urls.len(), 2);
+        assert!(cards[0].source_url.as_deref().unwrap().contains("/way/"));
+    }
+    #[test]
+    fn card_details_preserve_unknowns_contacts_and_safe_websites() {
+        let amenities = card_amenities(Some(r#"{"has_toilet":true,"has_shower":false}"#));
+        assert_eq!(amenities.len(), 8);
+        assert_eq!(amenities[0].available, Some(true));
+        assert_eq!(amenities[1].available, Some(false));
+        assert_eq!(amenities[2].available, None);
+        assert!(safe_website("javascript:alert(1)").is_none());
+        assert!(safe_website("https://user:secret@example.com").is_none());
+        assert_eq!(
+            safe_website(" https://example.com ").as_deref(),
+            Some("https://example.com/")
+        );
+        let tags =
+            serde_json::json!({"phone":"123","contact:phone":"123","email":"camp@example.invalid"});
+        let contacts = card_contacts(Some(r#"[{"kind":"phone","value":"123"}]"#), &tags);
+        assert_eq!(contacts.len(), 2);
     }
     #[test]
     fn city_catalog_covers_municipal_centers_with_unique_valid_coordinates() {
@@ -268,6 +636,68 @@ mod tests {
             .iter()
             .all(|camp| camp.distance_km <= 200.0));
         assert!(payload.campsites.iter().any(|camp| camp.name.is_none()));
+        assert!(payload
+            .campsites
+            .iter()
+            .all(|camp| camp.amenities.len() == 8));
+        assert!(payload.campsites.iter().any(|camp| camp.website.is_some()));
+        let kazalo = payload
+            .campsites
+            .iter()
+            .find(|camp| {
+                camp.source_url.as_deref() == Some("https://www.openstreetmap.org/way/1526695453")
+            })
+            .unwrap();
+        assert_eq!(kazalo.website.as_deref(), Some("https://kampkazalo.rs/sr"));
+        assert!(kazalo.contacts.iter().any(
+            |contact| contact.kind == "email" && contact.value == "kampzalogorovanje@gmail.com"
+        ));
+        assert_eq!(
+            kazalo
+                .amenities
+                .iter()
+                .find(|a| a.key == "has_shower")
+                .unwrap()
+                .available,
+            Some(true)
+        );
+        let mut local = q.clone();
+        local.radius_km = 25.0;
+        let local_response = client
+            .post("/backend/camping/search")
+            .header(ContentType::JSON)
+            .body(serde_json::to_string(&local).unwrap())
+            .dispatch()
+            .await;
+        assert_eq!(local_response.status(), Status::Ok);
+        let local_payload: CampsiteSearchResponse = local_response.into_json().await.unwrap();
+        let dunav: Vec<_> = local_payload
+            .campsites
+            .iter()
+            .filter(|camp| {
+                camp.name
+                    .as_deref()
+                    .is_some_and(|name| normalized_name(name) == "kampdunav")
+            })
+            .collect();
+        assert_eq!(dunav.len(), 1);
+        assert_eq!(dunav[0].source_urls.len(), 1);
+        assert_eq!(
+            dunav[0].website.as_deref(),
+            Some("https://www.campdunav.com/")
+        );
+        assert_eq!(
+            dunav[0]
+                .contacts
+                .iter()
+                .filter(|contact| contact.kind == "phone")
+                .count(),
+            3
+        );
+        assert!(dunav[0]
+            .contacts
+            .iter()
+            .any(|contact| contact.value == "campdunav@amkjedinstvo.rs"));
         for invalid in [0.0, 200.1] {
             q.radius_km = invalid;
             let response = client

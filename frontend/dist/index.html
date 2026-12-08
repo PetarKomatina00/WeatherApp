@@ -2,10 +2,19 @@
 <html>
     <head>
         <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        
+        <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css" />
+        <script defer src="/assets/vendor/leaflet/leaflet.js"></script>
+        <script defer src="/assets/camping-planner.js"></script>
+        <link rel="stylesheet" href="/camping-c3e9991739258eea.css" integrity="sha384-oTkmJ50owEJc1pEv2e26cjA4/Rmkg+5H1Rgzi99Or9Ll2uEpcncSI2Ue0rMqSOem"/>
         <title>Rust Weather App</title>
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.4/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-DQvkBjpPgn7RC31MCQoOeC9TI2kdqa4+BSgNMNj8v77fdC77Kj5zpWFTJaaAoMbC" crossorigin="anonymous">
-        <link rel="stylesheet" href="/style-7f7132e1503be7f5.css" integrity="sha384-97Q4CoNqtRjI3iCtJ1cP3U7poXab2DsaxJ2wR6U7FPye/1DdizDd3uER31md9A7s" type="text&#x2F;css"/>
-    <link rel="modulepreload" href="/frontend-efc08a3a66cd9185.js" crossorigin="anonymous" integrity="sha384-6SjpLYAcJBLXwVwIlFycwrGZBX6FlkM+Ns13XtKbH+6hFg9s1mA49C8+39YVJV++"><link rel="preload" href="/frontend-efc08a3a66cd9185_bg.wasm" crossorigin="anonymous" integrity="sha384-h1f4rtClmMHcq9B+Bss9iy1HWswQXoa3TXjTzE4OxfMD3SYHa3DJeSrrzs2/rvfy" as="fetch" type="application/wasm"></head>
+        <link rel="stylesheet" href="/style-28d2441fb5699c23.css" integrity="sha384-6ESJ9RmbPlv9OF/Gl8kG3Z48JMkTiacsGAzJFK5tm5IbSscbyw0KSi3oN7D2WDQY" type="text&#x2F;css"/>
+        <link rel="stylesheet" href="/chat-8b077a2f9785fcce.css" integrity="sha384-Mhs/BiQR30qIcDwVlFxAmq8oGHFUPkNVPSFHJ7Y0ge9yp2pOun6pCpLg+gwS+etp"/>
+        <link rel="stylesheet" href="/lab-489959273d8505e2.css" integrity="sha384-yUZL//vnilsudQsNr2IeS8z7apwUlLd8A0Z/4hbIO0zAPiTIMjvEyG4z8R3gc9yH"/>
+        
+    <link rel="modulepreload" href="/frontend-adeb975b62d6caa.js" crossorigin="anonymous" integrity="sha384-IBcaM/7EkmHjMD/BDUwWAK1+cAxH/MApk/kWPdOpfpO9snL6JSYl3jmVyXh+2CwV"><link rel="preload" href="/frontend-adeb975b62d6caa_bg.wasm" crossorigin="anonymous" integrity="sha384-BImbFvGhS3Rui4dd7JX2aXvlsz6TGZH2aSBlI9MwI73kfaI5bX3Fnsvid+d6f3T9" as="fetch" type="application/wasm"></head>
     <body>
         <div id ="root">
 
@@ -14,8 +23,8 @@
         </div>
     
 <script type="module">
-import init, * as bindings from '/frontend-efc08a3a66cd9185.js';
-const wasm = await init({ module_or_path: '/frontend-efc08a3a66cd9185_bg.wasm' });
+import init, * as bindings from '/frontend-adeb975b62d6caa.js';
+const wasm = await init({ module_or_path: '/frontend-adeb975b62d6caa_bg.wasm' });
 
 
 window.wasmBindings = bindings;

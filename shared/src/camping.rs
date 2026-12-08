@@ -21,14 +21,32 @@ pub struct CampsiteSearchRequest {
     pub departure: String,
 }
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct CampsiteAmenity {
+    pub key: String,
+    pub label: String,
+    pub available: Option<bool>,
+}
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct CampsiteContact {
+    pub kind: String,
+    pub value: String,
+}
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct NearbyCampsite {
     pub id: String,
     pub name: Option<String>,
     pub latitude: f64,
     pub longitude: f64,
     pub distance_km: f64,
+    pub city: Option<String>,
+    pub region: Option<String>,
+    pub description: Option<String>,
+    pub website: Option<String>,
+    pub amenities: Vec<CampsiteAmenity>,
+    pub contacts: Vec<CampsiteContact>,
     pub restrictions: Vec<String>,
     pub source_url: Option<String>,
+    pub source_urls: Vec<String>,
 }
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct CampsiteSearchResponse {

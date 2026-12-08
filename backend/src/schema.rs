@@ -13,34 +13,6 @@ diesel::table! {
 }
 
 diesel::table! {
-    campsites (id) {
-        id -> Uuid,
-        name -> Nullable<Text>,
-        city -> Nullable<Text>,
-        region -> Nullable<Text>,
-        latitude -> Float8,
-        longitude -> Float8,
-        description -> Nullable<Text>,
-        website -> Nullable<Text>,
-        created_at -> Timestamptz,
-        updated_at -> Timestamptz,
-    }
-}
-
-diesel::table! {
-    campsite_sources (id) {
-        id -> Uuid,
-        campsite_id -> Uuid,
-        source -> Text,
-        external_id -> Text,
-        source_url -> Text,
-        field_provenance -> Jsonb,
-        raw_element -> Nullable<Jsonb>,
-        checked_at -> Timestamptz,
-    }
-}
-
-diesel::table! {
     campsite_amenities (campsite_id) {
         campsite_id -> Uuid,
         has_toilet -> Nullable<Bool>,
@@ -51,17 +23,6 @@ diesel::table! {
         has_refrigerator -> Nullable<Bool>,
         has_drinking_water -> Nullable<Bool>,
         is_pet_friendly -> Nullable<Bool>,
-    }
-}
-
-diesel::table! {
-    campsite_rentals (id) {
-        id -> Uuid,
-        campsite_id -> Uuid,
-        equipment_type -> Text,
-        available -> Nullable<Bool>,
-        description -> Nullable<Text>,
-        source_id -> Uuid,
     }
 }
 
@@ -90,4 +51,60 @@ diesel::table! {
     }
 }
 
-diesel::allow_tables_to_appear_in_same_query!(api_logs, campsites, campsite_sources, campsite_amenities, campsite_rentals, campsite_contacts, campsite_prices);
+diesel::table! {
+    campsite_rentals (id) {
+        id -> Uuid,
+        campsite_id -> Uuid,
+        equipment_type -> Text,
+        available -> Nullable<Bool>,
+        description -> Nullable<Text>,
+        source_id -> Uuid,
+    }
+}
+
+diesel::table! {
+    campsite_sources (id) {
+        id -> Uuid,
+        campsite_id -> Uuid,
+        source -> Text,
+        external_id -> Text,
+        source_url -> Text,
+        field_provenance -> Jsonb,
+        checked_at -> Timestamptz,
+        raw_element -> Nullable<Jsonb>,
+    }
+}
+
+diesel::table! {
+    campsites (id) {
+        id -> Uuid,
+        name -> Nullable<Text>,
+        city -> Nullable<Text>,
+        region -> Nullable<Text>,
+        latitude -> Float8,
+        longitude -> Float8,
+        description -> Nullable<Text>,
+        website -> Nullable<Text>,
+        created_at -> Timestamptz,
+        updated_at -> Timestamptz,
+    }
+}
+
+diesel::joinable!(campsite_amenities -> campsites (campsite_id));
+diesel::joinable!(campsite_contacts -> campsite_sources (source_id));
+diesel::joinable!(campsite_contacts -> campsites (campsite_id));
+diesel::joinable!(campsite_prices -> campsite_sources (source_id));
+diesel::joinable!(campsite_prices -> campsites (campsite_id));
+diesel::joinable!(campsite_rentals -> campsite_sources (source_id));
+diesel::joinable!(campsite_rentals -> campsites (campsite_id));
+diesel::joinable!(campsite_sources -> campsites (campsite_id));
+
+diesel::allow_tables_to_appear_in_same_query!(
+    api_logs,
+    campsite_amenities,
+    campsite_contacts,
+    campsite_prices,
+    campsite_rentals,
+    campsite_sources,
+    campsites,
+);

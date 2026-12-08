@@ -802,20 +802,6 @@
     },
     {
       "type": "node",
-      "id": 9022858017,
-      "lat": 43.2590984,
-      "lon": 19.5528289,
-      "tags": {
-        "int_name": "Kamp Kovcica",
-        "name": "Камп Ковчица",
-        "name:sr": "Камп Ковчица",
-        "name:sr-Latn": "Kamp Kovčica",
-        "operator": "Etno selo Kamena gora",
-        "tourism": "camp_site"
-      }
-    },
-    {
-      "type": "node",
       "id": 9893901621,
       "lat": 45.0188108,
       "lon": 19.2269516,
@@ -1021,25 +1007,6 @@
         "tents": "yes",
         "tourism": "camp_site",
         "wheelchair": "no"
-      }
-    },
-    {
-      "type": "node",
-      "id": 11159733628,
-      "lat": 44.8784665,
-      "lon": 20.3551468,
-      "tags": {
-        "contact:facebook": "https://www.facebook.com/campdunavbelgrade/",
-        "contact:instagram": "https://www.instagram.com/campdunav/?hl=en",
-        "contact:twitter": "https://x.com/CampDunav",
-        "email": "reception@campdunav.com",
-        "mobile": "+381 69 8701878",
-        "name": "Kamp Dunav",
-        "name:sr": "Камп Дунав",
-        "name:sr-Latn": "Kamp Dunav",
-        "phone": "+381 11 2199072",
-        "tourism": "camp_site",
-        "website": "https://www.campdunav.com/"
       }
     },
     {

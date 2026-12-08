@@ -121,15 +121,58 @@
         results.append(text('h3',`Rezultati: ${payload.city.name} · ${payload.radius_km} km`));
         for(const camp of payload.campsites){
           const name=camp.name||'Kamp bez naziva';
-          const card=text('article','', 'camping-result');card.append(text('h4',name));
-          card.append(text('p',`${camp.distance_km.toFixed(1)} km od centra grada`));
-          for(const restriction of camp.restrictions)card.append(text('p',restriction,'camping-restriction'));
-          if(!camp.restrictions.length)card.append(text('p','Ograničenja pristupa nisu navedena; pristup nije potvrđen.','camping-help'));
+          const card=text('article','', 'camping-result');
+          const heading=text('div','','camping-card-heading');
+          heading.append(text('span','KAMP MESTO','camping-card-kind'));
+          heading.append(text('span',`${camp.distance_km.toFixed(1)} km`,'camping-card-distance'));
+          card.append(heading,text('h4',name));
+          const location=[camp.city,camp.region].filter(Boolean).join(' · ');
+          card.append(text('p',location||'Udaljenost od izabranog centra grada','camping-card-location'));
+          if(camp.description)card.append(text('p',camp.description,'camping-card-description'));
+          const amenities=camp.amenities||[];
+          const known=amenities.filter(item=>typeof item.available==='boolean');
+          if(known.length){
+            const badges=text('ul','','camping-amenities');
+            for(const item of known)badges.append(text('li',`${item.available?'✓':'−'} ${item.label}${item.available?'':': nema'}`,item.available?'amenity-yes':'amenity-no'));
+            card.append(badges);
+          }
+          const unknown=amenities.filter(item=>item.available==null);
+          if(known.length && unknown.length){
+            const detail=text('details','','camping-card-unknown');
+            detail.append(text('summary',`Bez podataka za još ${unknown.length} pogodnosti`));
+            detail.append(text('p',unknown.map(item=>item.label).join(', ')));card.append(detail);
+          }else if(!known.length)card.append(text('p','Podaci o pogodnostima još nisu navedeni.','camping-card-muted'));
+          for(const restriction of camp.restrictions||[])card.append(text('p',restriction,'camping-restriction'));
+          let website=null;
+          try{const url=new URL(camp.website);if(['http:','https:'].includes(url.protocol) && !url.username && !url.password)website=url.href;}catch{}
+          if(camp.contacts?.length || website){
+            const contacts=text('dl','','camping-card-contacts');
+            for(const contact of camp.contacts||[]){
+              const value=text('dd','');
+              let href=null;
+              if(contact.kind==='email' && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(contact.value))href=`mailto:${encodeURIComponent(contact.value)}`;
+              if(contact.kind==='phone' && /^[+\d\s()./-]+$/.test(contact.value))href=`tel:${contact.value.replace(/[^+\d]/g,'')}`;
+              if(href){const link=text('a',contact.value);link.href=href;value.append(link);}else value.textContent=contact.value;
+              contacts.append(text('dt',contact.kind==='email'?'Email':'Telefon'),value);
+            }
+            if(website){
+              const value=text('dd',''),link=text('a',new URL(website).hostname);
+              link.href=website;link.target='_blank';link.rel='noopener noreferrer';value.append(link);
+              contacts.append(text('dt','Sajt'),value);
+            }
+            card.append(contacts);
+          }
+          const actions=text('div','','camping-card-actions');
+          if(website){
+            const link=text('a','Otvori sajt ↗','camping-card-website');link.href=website;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);
+          }else card.append(text('p','Sajt nije naveden.','camping-card-muted'));
           const marker=L.circleMarker([camp.latitude,camp.longitude],{radius:7,color:'#174e79',fillOpacity:0.85}).addTo(markers);
           marker.bindPopup(text('span',name));
-          const focus=text('button','Prikaži na mapi');focus.type='button';focus.addEventListener('click',()=>{map.panTo(marker.getLatLng());marker.openPopup();});card.append(focus);
-          if(camp.source_url && /^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/\d+$/.test(camp.source_url)){
-            const link=text('a','Izvor: OpenStreetMap');link.href=camp.source_url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
+          const focus=text('button','Prikaži na mapi');focus.type='button';focus.addEventListener('click',()=>{map.panTo(marker.getLatLng());marker.openPopup();});actions.append(focus);card.append(actions);
+          const sources=[...new Set(camp.source_urls||[camp.source_url])].filter(source=>typeof source==='string' && /^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/\d+$/.test(source));
+          for(const [index,source] of sources.entries()){
+            const link=text('a',sources.length>1?`OSM izvor ${index+1} ↗`:'Podaci: OpenStreetMap ↗','camping-card-source');
+            link.href=source;link.target='_blank';link.rel='noopener noreferrer';card.append(link);
           }
           results.append(card);
         }

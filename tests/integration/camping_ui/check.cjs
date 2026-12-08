@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{
   searches++;let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
    lastRequest=JSON.parse(body);
    if(mode==='error')return json(503,{error:'Kontrolisana greška pretrage'});
-   json(200,{...lastRequest,city:cities.find(c=>c.id===lastRequest.city_id),campsites:mode==='empty'?[]:[{id:'fixture',name:null,latitude:44.82,longitude:20.46,distance_km:1.2,restrictions:['Privatan pristup','<img src=x onerror=alert(1)>'],source_url:'https://www.openstreetmap.org/node/1'}]});
+   json(200,{...lastRequest,city:cities.find(c=>c.id===lastRequest.city_id),campsites:mode==='empty'?[]:[{id:'fixture',name:null,latitude:44.82,longitude:20.46,distance_km:1.2,description:'Mirno mesto uz reku.',website:'https://camp.example.invalid/',city:'Test grad',region:'Test region',amenities:[{key:'has_toilet',label:'Toalet',available:true},{key:'has_shower',label:'Tuš',available:false},{key:'has_wifi',label:'Wi-Fi',available:null}],contacts:[{kind:'phone',value:'+381 11 123456'},{kind:'email',value:'reception@camp.example.invalid'}],restrictions:['Privatan pristup','<img src=x onerror=alert(1)>'],source_url:'https://www.openstreetmap.org/node/1',source_urls:['https://www.openstreetmap.org/node/1','https://www.openstreetmap.org/way/1']},{id:'no-site',name:'Kamp bez sajta',latitude:44.83,longitude:20.46,distance_km:2.2,website:null,restrictions:[]},{id:'unsafe-site',name:'Neispravan link',latitude:44.84,longitude:20.46,distance_km:3.2,website:'javascript:alert(1)',restrictions:[]}]});
   });return;
  }
  if(url.pathname==='/'){
@@ -62,10 +62,29 @@ const server=http.createServer((req,res)=>{
   assert.equal(searches,0);
   await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
   await page.getByRole('heading',{name:'Kamp bez naziva'}).waitFor();
+  const site=page.getByRole('link',{name:'Otvori sajt ↗',exact:true});
+  assert.equal(await site.count(),1);
+  assert.equal(await site.getAttribute('href'),'https://camp.example.invalid/');
+  assert.equal(await site.getAttribute('target'),'_blank');
+  assert.equal(await page.getByText('Ograničenja pristupa nisu navedena; pristup nije potvrđen.',{exact:true}).count(),0);
+  assert.equal(await page.locator('.amenity-yes').textContent(),'✓ Toalet');
+  assert.equal(await page.locator('.amenity-no').textContent(),'− Tuš: nema');
+  assert.ok((await page.locator('.camping-card-unknown').textContent()).includes('Wi-Fi'));
+  assert.equal(await page.getByText('+381 11 123456',{exact:true}).count(),1);
+  assert.equal(await page.getByRole('link',{name:'+381 11 123456',exact:true}).getAttribute('href'),'tel:+38111123456');
+  assert.equal(await page.getByRole('link',{name:'reception@camp.example.invalid',exact:true}).getAttribute('href'),'mailto:reception%40camp.example.invalid');
+  assert.equal(await page.getByRole('link',{name:'camp.example.invalid',exact:true}).getAttribute('href'),'https://camp.example.invalid/');
+  assert.equal(await page.locator('.camping-result').first().locator('.camping-card-source').count(),2);
+  assert.equal(await page.locator('.camping-result').filter({hasText:'Kamp bez sajta'}).getByRole('link',{name:'Otvori sajt ↗'}).count(),0);
   assert.equal(searches,1);assert.equal(lastRequest.radius_km,50);assert.equal(lastRequest.city_id,'novi-sad');
   assert.equal(await page.locator('.camping-result img').count(),0);
-  assert.ok((await page.locator('.camping-result').textContent()).includes('<img src=x onerror=alert(1)>'));
-  await page.getByRole('button',{name:'Prikaži na mapi'}).click();
+  assert.ok((await page.locator('.camping-result').first().textContent()).includes('<img src=x onerror=alert(1)>'));
+  await page.screenshot({path:'/tmp/weather-camping-cards-desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  await page.screenshot({path:'/tmp/weather-camping-cards-mobile.png',fullPage:true});
+  await page.setViewportSize({width:1280,height:1000});
+  await page.getByRole('button',{name:'Prikaži na mapi'}).first().click();
   await page.locator('.leaflet-popup').waitFor();
   await page.locator('[name=radius]').fill('201');
   await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();

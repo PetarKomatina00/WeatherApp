@@ -14,7 +14,12 @@ cards. An unnamed source object is displayed as `Kamp bez naziva`; stored names
 are not modified. Cards show known OSM access/type labels and source attribution.
 The catalog intentionally includes all imported records, including informal,
 basic, restricted and possible duplicate source objects. Unknown access is not
-presented as confirmed public access. No booking availability is inferred.
+presented as confirmed public access. The generic missing-access message is not
+repeated on individual cards; known restriction labels remain visible. Known
+amenities distinguish present and absent; unknown amenities are grouped separately.
+Website links open a new tab with noopener/noreferrer and are omitted for absent
+or invalid URLs. Contacts and descriptions are rendered as plain text. No website
+discovery, crawler or database enrichment runs when rendering results. No booking availability is inferred.
 
 The city list is an offline GeoNames catalog of cities and administrative seats,
 not a list of all villages or an address geocoder. Source and regeneration details
@@ -31,6 +36,9 @@ The radius may cross national boundaries; search uses the Serbia-imported catalo
 - `POST /backend/camping/search`: `city_id`, `radius_km`, `arrival`, `departure`.
 - Response: selected city/dates/radius and campsite IDs, optional names,
   coordinates, unrounded distance in km, source URLs and restriction labels.
+  Cards also receive stored city/region, description, validated HTTP(S) website,
+  eight tri-state amenities and public phone/email contacts. Normalized contact
+  rows are combined with existing raw OSM contact tags, without duplicate values.
 - Validation failures return JSON with HTTP 400; malformed JSON returns Rocket's
   HTTP 422. Database failures return HTTP 503 without database diagnostics.
 
@@ -45,8 +53,15 @@ its existing Diesel pool and computes Haversine distances with Earth radius
 6,371 km. Exact distance is used for inclusion and ordering; UI rounding does not
 affect filtering. Equal-distance ties use stable internal IDs. This is a simple
 linear scan; a materially larger catalog should use indexed spatial queries.
-All matching source objects are returned; the five-candidate recommendation limit
-belongs to the later ranking phase.
+Matching source objects are grouped into display cards only when they are within
+250 meters, have a matching name/alias after Serbian Cyrillic/Latin normalization,
+and share a website host, contact or named operator. Unnamed or weakly matching
+records remain separate. Every member must match every other member to avoid
+chain merging. Area representations are preferred as the primary source; missing
+details and distinct contacts are combined. Conflicting confirmed amenities become
+unknown. Source rows remain unchanged in PostgreSQL, and every grouped OSM URL
+is exposed through source_urls. Contacts split on semicolons and deduplicate phone
+formatting/email case. The five-candidate limit belongs to later ranking.
 
 Shared Rust contracts live in `shared/src/camping.rs`. Leaflet 1.9.4 is vendored
 with its BSD license under `frontend/public/vendor/leaflet`. The city catalog is also bundled into the frontend so selection does not depend
@@ -101,3 +116,12 @@ these endpoints in the normal stack.
 
 Next phase: equipment/amenity requirements, confirmed versus approximate matches,
 and backend scoring. Weather, AI comparison and crawling remain later slices.
+
+## Manual catalog cleanup
+
+The user manually removed duplicate node records for Kamp Kovčica and Kamp Dunav
+from `tmp/serbia-campsites.json`; the export now contains 125 records.
+Kamp KAZALO remains a duplicate-name candidate in
+`tmp/serbia-campsites-duplicates.json` and requires manual review.
+Shared contacts also occur for Šumski Mir and Eko resort / Екокампинг Фрушка гора.
+No existing application database was synchronized or pruned during this review.

@@ -1,0 +1,59 @@
+{
+  "source_file": "tmp/serbia-campsites.json",
+  "matching_rule": "Equal normalized primary name: Serbian Cyrillic transliterated to Latin, case, diacritics, spaces and punctuation ignored. Candidates require manual review; no records were removed.",
+  "candidate_group_count": 1,
+  "groups": [
+    {
+      "normalized_name": "kampkazalo",
+      "status": "candidate_requires_manual_review",
+      "records": [
+        {
+          "element_index": 73,
+          "osm_reference": "node/11202169308",
+          "osm_url": "https://www.openstreetmap.org/node/11202169308",
+          "element": {
+            "type": "node",
+            "id": 11202169308,
+            "lat": 43.9365374,
+            "lon": 19.3442524,
+            "tags": {
+              "email": "kampzalogorovanje@gmail.com",
+              "name": "Kamp KAZALO",
+              "phone": "+381 643311223",
+              "tourism": "camp_site",
+              "website": "https://www.kampkazalo.rs/"
+            }
+          }
+        },
+        {
+          "element_index": 122,
+          "osm_reference": "way/1526695453",
+          "osm_url": "https://www.openstreetmap.org/way/1526695453",
+          "element": {
+            "type": "way",
+            "id": 1526695453,
+            "center": {
+              "lat": 43.9363069,
+              "lon": 19.344619
+            },
+            "tags": {
+              "access": "customers",
+              "backcountry": "no",
+              "email": "kampzalogorovanje@gmail.com",
+              "fee": "no",
+              "mobile": "+381  64 331 1223",
+              "name": "Kamp KAZALO",
+              "note": "Instagram: @kampkazalo\nFacebook: @kampkazalo",
+              "operator": "Kamp KAZALO",
+              "shower": "yes",
+              "tents": "yes",
+              "toilets": "yes",
+              "tourism": "camp_site",
+              "website": "https://kampkazalo.rs/sr"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
