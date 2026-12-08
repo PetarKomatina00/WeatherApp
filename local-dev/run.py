@@ -2,6 +2,7 @@
 """Start isolated native development services without Docker (Linux/macOS)."""
 import argparse
 import contextlib
+import errno
 import fcntl
 import hashlib
 import json
@@ -22,6 +23,7 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / 'local-dev'
 STATE = LOCAL / '.state'
+STOP_TIMEOUT = 10
 
 
 def load_env(path, env):
@@ -87,8 +89,10 @@ def free_port(port):
     with socket.socket() as probe:
         try:
             probe.bind(('127.0.0.1', port))
-        except OSError:
-            raise RuntimeError(f'Port {port} is occupied. Stop its service before running local-dev.') from None
+        except OSError as error:
+            if error.errno == errno.EADDRINUSE:
+                raise RuntimeError(f'Port {port} is occupied. Stop its service before running local-dev.') from None
+            raise RuntimeError(f'Cannot bind local port {port}; check sandbox/network permissions.') from None
 
 
 def run(command, env, cwd=ROOT, quiet=False):
@@ -111,10 +115,17 @@ class Session:
 
     def spawn(self, name, command, cwd=ROOT):
         log_path = STATE/f'{name}.log'
-        with log_path.open('ab') as log:
-            process = subprocess.Popen(command, cwd=cwd, env=self.env,
-                                       stdout=log, stderr=log, start_new_session=True)
-        self.children.append((name, process))
+        # Record ownership before a pending terminal signal can trigger cleanup.
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM, signal.SIGHUP})
+        try:
+            with log_path.open('ab') as log:
+                process = subprocess.Popen(command, cwd=cwd, env=self.env,
+                                           stdout=log, stderr=log, start_new_session=True,
+                                           restore_signals=True,
+                                           preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_SETMASK, previous))
+            self.children.append((name, process))
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
         return process
 
     def wait_http(self, url, process, name, timeout=600):
@@ -184,20 +195,32 @@ class Session:
         return self.spawn(name,[str(python),*command],requirements.parent)
 
     def close(self):
+        # A cargo/trunk parent may have exited while descendants still own sockets.
+        # Every spawned service has its own session/PGID; never kill by port number.
         for _, process in reversed(self.children):
-            if process.poll() is None:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(process.pid,signal.SIGTERM)
-        for _, process in reversed(self.children):
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(process.pid,signal.SIGKILL)
-                process.wait()
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGTERM)
+        deadline = time.monotonic() + STOP_TIMEOUT
+        pending = {process.pid for _, process in self.children}
+        while pending and time.monotonic() < deadline:
+            for _, process in self.children:
+                process.poll()  # Reap exited group leaders.
+            for group in list(pending):
+                try:
+                    os.killpg(group, 0)
+                except ProcessLookupError:
+                    pending.remove(group)
+            if pending:
+                time.sleep(.05)
+        for group in pending:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(group, signal.SIGKILL)
+        for _, process in self.children:
+            process.wait()
         if self.pg_started:
             subprocess.run([self.pg['pg_ctl'],'-D',str(self.data),'-m','fast','-w','stop'],
                            env=self.env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            self.pg_started = False
 
 
 def main():
@@ -249,6 +272,7 @@ def main():
         def interrupted(_signum,_frame):
             raise KeyboardInterrupt
         signal.signal(signal.SIGTERM,interrupted)
+        signal.signal(signal.SIGHUP,interrupted)
         try:
             session.database()
             session.import_data(source)
@@ -286,6 +310,9 @@ def main():
                         raise RuntimeError(f'{name} exited; inspect local-dev/.state/{name}.log.')
                 time.sleep(.5)
         finally:
+            # Repeated Ctrl+C must not interrupt shutdown halfway through.
+            for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                signal.signal(signum, signal.SIG_IGN)
             session.close()
 
 

@@ -18,7 +18,7 @@ Each entry retains its source ID and feature code for traceability.
 © GeoNames contributors. Data is licensed under
 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 See [GeoNames dump documentation](https://download.geonames.org/export/dump/readme.txt).
-Visible attribution is included beside the city picker. No runtime GeoNames
+Visible attribution is included in the map attribution control. No runtime GeoNames
 account, network request or API key is needed.
 
 Regenerate from a downloaded source archive:

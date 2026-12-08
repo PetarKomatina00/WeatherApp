@@ -88,6 +88,16 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   assert.equal(await page.locator('[name=arrival]').inputValue(),'2026-12-09');
   assert.equal(await page.locator('[name=departure]').getAttribute('min'),'2026-12-10');
+  if(built){
+    await page.route('**/backend/camping/options',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
+    await page.reload();
+    await page.waitForFunction(()=>document.querySelector('[name=city]') && !document.querySelector('[name=city]').disabled);
+    assert.equal(await page.locator('[name=city] option').count(),cities.length);
+    const prokuplje=cities.find(city=>city.name==='Prokuplje');
+    await page.locator('[name=city]').selectOption(prokuplje.id);
+    assert.equal(await page.locator('[name=city]').inputValue(),prokuplje.id);
+    assert.equal(await page.getByText('Gradovi i opštinska sedišta:',{exact:false}).count(),0);
+  }
   await page.evaluate(()=>unmountCampingPlanner(document.querySelector('.camping-planner')));
   assert.equal(await page.locator('.leaflet-container').count(),0);
   assert.deepEqual(errors,[]);

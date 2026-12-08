@@ -113,8 +113,11 @@ intentionally deleting local data. Backup local data before PostgreSQL major-ver
 upgrades; the launcher does not upgrade or reset an existing cluster.
 
 Occupied ports or a second concurrent local-dev command cause startup to stop
-rather than attach to or terminate another service. On child-process failure,
-remaining managed services are stopped. On failure, inspect the indicated local
+rather than attach to or terminate another service. On child-process failure, Ctrl+C, SIGTERM or terminal hangup, managed process
+groups are stopped, including descendants whose cargo/trunk parent already exited.
+A shared grace period is followed by SIGKILL for remaining owned groups; repeated
+Ctrl+C does not interrupt cleanup. Binding permission errors are reported separately
+from occupied ports. On failure, inspect the indicated local
 log. Ctrl+C cleanup does not cover SIGKILL or a power loss; if PostgreSQL remains
 running, stop this private cluster using the matching pg_ctl and its absolute
 `.state/postgres` path before restarting. No system service is stopped automatically.
@@ -156,3 +159,14 @@ service startup and persistent import remain unverified: package installation is
 blocked by sandbox sudo restrictions, and outside the sandbox sudo requires the
 user password. Missing-prerequisite detection and the attempted installation were
 checked; no successful package installation is claimed. These scripts do not alter the Docker database or deployment.
+
+## Inspect a previously occupied application port
+
+```sh
+ss -ltnp 'sport = :8000'
+```
+
+Inspect the process name and PID in the output. If it is your old backend,
+use `kill -TERM PID` (replace PID with that number), then run the ss command again.
+Do not terminate an unrelated service just because it uses the same port.
+The launcher never kills an arbitrary process by port number.

@@ -61,6 +61,21 @@ impl WebSecurity {
             frontend.origin().ascii_serialization(),
             backend.origin().ascii_serialization(),
         ];
+        // Native development can be opened through either loopback hostname.
+        // Keep ports exact and never add HTTP aliases to production.
+        if !production {
+            for url in [&frontend, &backend] {
+                if matches!(url.host_str(), Some("localhost" | "127.0.0.1")) {
+                    for host in ["localhost", "127.0.0.1"] {
+                        let mut alias = url.clone();
+                        alias
+                            .set_host(Some(host))
+                            .map_err(|_| "Invalid loopback host")?;
+                        allowed_origins.push(alias.origin().ascii_serialization());
+                    }
+                }
+            }
+        }
         for origin in extra_origins {
             let url = parse(origin)?;
             if url.path() != "/" {

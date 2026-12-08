@@ -49,7 +49,8 @@ All matching source objects are returned; the five-candidate recommendation limi
 belongs to the later ranking phase.
 
 Shared Rust contracts live in `shared/src/camping.rs`. Leaflet 1.9.4 is vendored
-with its BSD license under `frontend/public/vendor/leaflet`. A small Yew component
+with its BSD license under `frontend/public/vendor/leaflet`. The city catalog is also bundled into the frontend so selection does not depend
+on a successful options request. A small Yew component
 owns widget mounting and cleanup; `camping-planner.js` owns only that widget's DOM,
 form events, request cancellation and Leaflet layers. Changing controls aborts
 in-flight searches and stale responses cannot replace newer state. Source strings

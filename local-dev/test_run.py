@@ -3,6 +3,11 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import json
+import errno
+import signal
+import socket
+import time
 import sys
 import tempfile
 import unittest
@@ -37,6 +42,16 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(install.returncode,0,install.stderr)
             self.assertEqual(log.read_text().splitlines(),['apt-get update','apt-get install -y -- postgresql postgresql-client redis-server'])
 
+    def test_port_permission_denial_is_not_reported_as_occupied(self):
+        with patch.object(runner.socket,'socket') as socket_mock:
+            probe=socket_mock.return_value.__enter__.return_value
+            probe.bind.side_effect=OSError(errno.EPERM,'not permitted')
+            with self.assertRaisesRegex(RuntimeError,'permissions'):
+                runner.free_port(8000)
+            probe.bind.side_effect=OSError(errno.EADDRINUSE,'occupied')
+            with self.assertRaisesRegex(RuntimeError,'occupied'):
+                runner.free_port(8000)
+
     def test_dotenv_is_data_not_shell_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'.env'
@@ -61,6 +76,40 @@ class LauncherTests(unittest.TestCase):
             child = session.spawn('test',[sys.executable,'-c','import time; time.sleep(60)'])
             session.close()
             self.assertIsNotNone(child.poll())
+
+    def test_close_releases_socket_after_parent_exits_and_child_ignores_term(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runner,'STATE',Path(tmp)), patch.object(runner,'postgres_tools',return_value={}), patch.object(runner,'STOP_TIMEOUT',.2):
+            ready=Path(tmp)/'ready.json'
+            child_code=("import socket, signal, time, json, os; from pathlib import Path; "
+                        "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                        "s=socket.socket(); s.bind(('127.0.0.1',0)); s.listen(); "
+                        f"Path({str(ready)!r}).write_text(json.dumps({{'port':s.getsockname()[1],'pid':os.getpid()}})); "
+                        "time.sleep(60)")
+            parent_code=f'import subprocess,sys; subprocess.Popen([sys.executable,"-c",{child_code!r}])'
+            session=runner.Session(dict(os.environ))
+            parent=session.spawn('orphan-test',[sys.executable,'-c',parent_code])
+            try:
+                parent.wait(timeout=5)
+                deadline=time.monotonic()+5
+                while not ready.exists() and time.monotonic()<deadline:
+                    time.sleep(.02)
+                self.assertTrue(ready.exists(),'Child did not open its socket')
+                port=json.loads(ready.read_text())['port']
+                with socket.socket() as probe:
+                    self.assertEqual(probe.connect_ex(('127.0.0.1',port)),0)
+                session.close()
+                deadline=time.monotonic()+2
+                while True:
+                    try:
+                        with socket.socket() as probe:
+                            probe.bind(('127.0.0.1',port))
+                        break
+                    except OSError:
+                        if time.monotonic()>=deadline: raise
+                        time.sleep(.02)
+            finally:
+                try: os.killpg(parent.pid,signal.SIGKILL)
+                except ProcessLookupError: pass
 
     def test_quoted_secret_parse_error_does_not_echo_value(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -418,3 +418,35 @@ async fn actual_lab_write_guard_checks_origin_and_custom_header() {
         Status::NoContent
     );
 }
+
+#[rocket::async_test]
+async fn native_development_accepts_localhost_alias_only_on_configured_ports() {
+    let (client, _) = client(false).await;
+    for origin in ["http://localhost:8001", "http://127.0.0.1:8001"] {
+        let response = client
+            .post("/write")
+            .header(Header::new("Origin", origin))
+            .header(Header::new("X-Weather-Request", "1"))
+            .dispatch()
+            .await;
+        assert_eq!(response.status(), Status::NoContent);
+        assert_eq!(
+            response.headers().get_one("Access-Control-Allow-Origin"),
+            Some(origin)
+        );
+    }
+    assert_eq!(
+        client
+            .post("/write")
+            .header(Header::new("Origin", "http://localhost:9001"))
+            .header(Header::new("X-Weather-Request", "1"))
+            .dispatch()
+            .await
+            .status(),
+        Status::Forbidden
+    );
+    assert!(!config(true)
+        .allowed_origins
+        .iter()
+        .any(|origin| origin.contains("localhost")));
+}

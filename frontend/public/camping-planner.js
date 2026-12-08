@@ -12,7 +12,7 @@
     if (widget) { widget.abort(); widget.map.remove(); widgets.delete(host); }
     host.replaceChildren();
   };
-  window.mountCampingPlanner = (host, backend) => {
+  window.mountCampingPlanner = (host, backend, cityCatalog) => {
     window.unmountCampingPlanner(host);
     if (!window.L) { host.append(text('p', 'Mapa trenutno nije dostupna.', 'camping-error')); return; }
     host.innerHTML = `
@@ -25,7 +25,6 @@
         <label>Odlazak<input name="departure" type="date" required></label>
         <button type="submit" disabled>Pronađi kampove</button>
       </form>
-      <p class="camping-help">Gradovi i opštinska sedišta: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
       <p class="camping-help">Dolazak je danas, prema vremenu u Srbiji. Radijus je vazdušna udaljenost od centra grada (1–200 km). Povucite kružnu ručicu na ivici mape.</p>
       <p class="camping-status" role="status" aria-live="polite"></p>
       <div class="camping-map" aria-label="Mapa kampova i radijusa pretrage"></div>
@@ -40,7 +39,7 @@
     const results = host.querySelector('.camping-results');
     const map = L.map(host.querySelector('.camping-map')).setView([44.1,20.8],7);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)'
     }).on('tileerror', () => { host.querySelector('.camping-map-warning').textContent = 'Podloga mape nije učitana. Forma i pretraga su i dalje dostupne.'; }).addTo(map);
     const circle = L.circle([44.8125,20.4612], {radius:25000,color:'#246b55',fillOpacity:0.09}).addTo(map);
     const markers = L.layerGroup().addTo(map);
@@ -137,14 +136,27 @@
       } catch(error){if(alive && version===sequence && error.name!=='AbortError')setStatus(error.message||'Pretraga trenutno nije dostupna.',true);}
       finally {if(alive && version===sequence){submit.disabled=false;controller=null;}}
     });
+    const populateCities = list => {
+      const selected=cityInput.value;
+      cities=list;cityInput.replaceChildren();
+      for(const city of cities){const option=text('option',city.name);option.value=city.id;cityInput.append(option);}
+      if(cities.some(city=>city.id===selected))cityInput.value=selected;
+      else if(cities.some(city=>city.id==='beograd'))cityInput.value='beograd';
+      cityInput.disabled=false;cityInput.dispatchEvent(new Event('change'));
+    };
+    // The bundled catalog keeps selection independent of API/DB availability.
+    if(cityCatalog)populateCities(JSON.parse(cityCatalog));
     fetch(`${backend.replace(/\/$/,'')}/camping/options`,{signal:startup.signal,credentials:'include'})
       .then(async response=>{if(!response.ok)throw new Error('Gradovi trenutno nisu dostupni. Osvežite stranicu.');return response.json();})
       .then(options=>{
-        if(!alive)return;cities=options.cities;cityInput.replaceChildren();
-        for(const city of cities){const option=text('option',city.name);option.value=city.id;cityInput.append(option);}
-        if(cities.some(city=>city.id==='beograd'))cityInput.value='beograd';
+        if(!alive)return;
+        if(!cities.length)populateCities(options.cities);
         updateDates(options.today);
-        cityInput.disabled=false;cityInput.dispatchEvent(new Event('change'));
-      }).catch(error=>{if(alive && error.name!=='AbortError')setStatus(error.message,true);});
+      }).catch(error=>{
+        if(alive && error.name!=='AbortError'){
+          if(!cities.length)cityInput.replaceChildren(text('option','Gradovi nisu dostupni — osvežite stranicu'));
+          setStatus(cities.length?'Grad možete izabrati. Veza sa serverom trenutno nije dostupna.':'Lista gradova nije učitana. Proverite da backend radi i osvežite stranicu.',true);
+        }
+      });
   };
 })();

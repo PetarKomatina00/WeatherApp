@@ -72,8 +72,8 @@ query time and covers only available stay dates. AI must receive all relevant
 backend candidate facts and user preferences. These later slices are not implemented.
 
 Provide a delivery report when a whole phase is finished, rather than creating
-an additional report for every small change or commit. The user has authorized
-committing completed changes and pushing them to main.
+an additional report for every small change or commit. The latest user instruction is to keep changes local and not push unless
+explicitly authorized again.
 
 ## Phase 2 delivery
 

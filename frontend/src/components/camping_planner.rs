@@ -5,7 +5,7 @@ use yew::prelude::*;
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = window, js_name = mountCampingPlanner)]
-    fn mount(host: &web_sys::Element, backend: &str);
+    fn mount(host: &web_sys::Element, backend: &str, cities: &str);
     #[wasm_bindgen(js_namespace = window, js_name = unmountCampingPlanner)]
     fn unmount(host: &web_sys::Element);
 }
@@ -18,8 +18,18 @@ pub fn camping_planner() -> Html {
         let host = host.clone();
         use_effect_with(config.backend_url, move |backend| {
             let element = host.cast::<web_sys::Element>();
-            if let Some(element) = &element { mount(element, backend); }
-            move || { if let Some(element) = element { unmount(&element); } }
+            if let Some(element) = &element {
+                mount(
+                    element,
+                    backend,
+                    include_str!("../../../backend/data/serbian-cities.json"),
+                );
+            }
+            move || {
+                if let Some(element) = element {
+                    unmount(&element);
+                }
+            }
         });
     }
     html! { <section ref={host} class="camping-planner" aria-label="Pretraga kampova" /> }
