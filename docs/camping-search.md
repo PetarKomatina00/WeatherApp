@@ -119,9 +119,31 @@ and backend scoring. Weather, AI comparison and crawling remain later slices.
 
 ## Manual catalog cleanup
 
-The user manually removed duplicate node records for Kamp Kovčica and Kamp Dunav
-from `tmp/serbia-campsites.json`; the export now contains 125 records.
-Kamp KAZALO remains a duplicate-name candidate in
-`tmp/serbia-campsites-duplicates.json` and requires manual review.
-Shared contacts also occur for Šumski Mir and Eko resort / Екокампинг Фрушка гора.
-No existing application database was synchronized or pruned during this review.
+The user manually removed duplicate node records for Kamp Kovčica, Kamp Dunav
+and Kamp KAZALO from `tmp/serbia-campsites.json`; the export contains 124 records.
+The separate duplicate report is a historical review artifact. Shared contacts
+still occur for Šumski Mir and Eko resort / Екокампинг Фрушка гора, whose names
+differ; these records were not automatically merged or deleted.
+
+## Automatic catalog synchronization
+
+`tmp/serbia-campsites.json` is the authoritative OSM snapshot. The user manually
+removed three duplicate nodes; the current snapshot contains 124 records.
+The importer supports `--input FILE --apply --sync --watch`: synchronization
+runs in one transaction under an advisory lock, then checks file content every
+two seconds. Unchanged files cause no further database writes. A restart performs
+an initial reconciliation. Empty, partial, invalid or oversized snapshots are
+rejected. Failed live updates retain the last committed catalog and are retried.
+
+Missing OSM sources and their source-owned contacts, rentals and prices are
+removed. A campsite survives when another source still owns it. Source-owned
+fields removed from JSON become unknown, while fields owned by other sources
+remain protected. This mode assumes a complete Serbia export, not a regional
+subset. Ordinary `--apply` remains a non-destructive incremental import.
+
+Native `local-dev/start.sh` performs initial synchronization and owns a catalog
+watcher process. Both Compose files define an `import-campsites` watcher, started
+after migrations; backend startup waits for its first successful import. The whole
+`tmp` directory is mounted read-only so editor saves that replace the file work.
+Rebuild and recreate the stack to enable this service in an existing deployment.
+The watcher needs a running database and stops with its local session or container.

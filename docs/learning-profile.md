@@ -98,3 +98,9 @@ For architecture, choose a relevant section, for example in Designing
 Data-Intensive Applications when discussing transactions or replication.
 Do not invent page numbers, quotations, or section titles; editions may differ.
 Use reading material to support a practical task rather than replace it.
+
+## Commit and push approval
+
+After completing a small unit of work, propose committing and pushing in the
+next sentence and wait for the user to confirm. Do not automatically commit or
+push subsequent changes based on approval for an earlier unit of work.

@@ -1011,19 +1011,6 @@
     },
     {
       "type": "node",
-      "id": 11202169308,
-      "lat": 43.9365374,
-      "lon": 19.3442524,
-      "tags": {
-        "email": "kampzalogorovanje@gmail.com",
-        "name": "Kamp KAZALO",
-        "phone": "+381 643311223",
-        "tourism": "camp_site",
-        "website": "https://www.kampkazalo.rs/"
-      }
-    },
-    {
-      "type": "node",
       "id": 11502707333,
       "lat": 45.0000037,
       "lon": 20.9556709,

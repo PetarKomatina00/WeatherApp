@@ -65,6 +65,7 @@ RUN apt-get update && \
 WORKDIR /app
 
 COPY --from=builder /app/backend/target/release/backend /app/backend
+COPY --from=builder /app/backend/target/release/import_campsites /app/import_campsites
 COPY config/Rocket.production.toml /app/Rocket.toml
 
 EXPOSE 8000

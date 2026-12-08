@@ -170,3 +170,13 @@ Inspect the process name and PID in the output. If it is your old backend,
 use `kill -TERM PID` (replace PID with that number), then run the ss command again.
 Do not terminate an unrelated service just because it uses the same port.
 The launcher never kills an arbitrary process by port number.
+
+Port checks allow immediate restart after shutdown even while closed TCP
+connections remain in TIME_WAIT. An active listener still blocks startup;
+the launcher never terminates unrelated services by port number.
+
+Campsite imports now synchronize the complete OSM snapshot. `start.sh` also
+watches `tmp/serbia-campsites.json` every two seconds and transactionally applies
+changes, including removals. Empty/invalid snapshots leave the committed catalog
+intact. `import-campsites.sh` performs the same synchronization once and exits.
+Restart an already running local session to enable the watcher.

@@ -19,8 +19,8 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379/
     REDIS_URL_DEV: redis://redis:6379/
   depends_on:
-    migrate:
-      condition: service_completed_successfully
+    import-campsites:
+      condition: service_healthy
     redis:
       condition: service_started
   extra_hosts:
@@ -62,6 +62,27 @@ services:
     environment:
       <<: *backend-environment
       INSTANCE_ID: backend-3
+
+  import-campsites:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: production
+    init: true
+    working_dir: /app
+    command: ["./import_campsites", "--input", "/catalog/serbia-campsites.json", "--apply", "--sync", "--watch"]
+    volumes:
+      - ./tmp:/catalog:ro
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the existing database URL with Docker hostname postgres}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/weatherapp-catalog-ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
 
   migrate:
     build:

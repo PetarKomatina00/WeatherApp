@@ -52,6 +52,27 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'occupied'):
                 runner.free_port(8000)
 
+    def test_port_probe_allows_restart_after_connection_closes(self):
+        with socket.socket() as server, socket.socket() as client:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(('127.0.0.1', 0))
+            port = server.getsockname()[1]
+            server.listen(1)
+            client.connect(('127.0.0.1', port))
+            connection, _ = server.accept()
+            # The server actively closes, leaving its port in TIME_WAIT.
+            connection.close()
+            self.assertEqual(client.recv(1), b'')
+        runner.free_port(port)
+
+    def test_port_probe_rejects_running_listener_with_address_reuse(self):
+        with socket.socket() as server:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(('127.0.0.1', 0))
+            server.listen(1)
+            with self.assertRaisesRegex(RuntimeError, 'occupied'):
+                runner.free_port(server.getsockname()[1])
+
     def test_dotenv_is_data_not_shell_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'.env'

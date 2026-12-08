@@ -88,7 +88,11 @@ def postgres_tools(env):
 def free_port(port):
     with socket.socket() as probe:
         try:
+            # Match server restart semantics: closed connections in TIME_WAIT
+            # must not look like a running service. Never use SO_REUSEPORT.
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(('127.0.0.1', port))
+            probe.listen(1)
         except OSError as error:
             if error.errno == errno.EADDRINUSE:
                 raise RuntimeError(f'Port {port} is occupied. Stop its service before running local-dev.') from None
@@ -179,7 +183,7 @@ class Session:
             run([diesel,'migration','--migration-dir',str(ROOT/'backend/migrations'),'run'],self.env,cwd=ROOT/'backend',quiet=True)
         print('Validating campsite export…' if dry_run else 'Importing original campsite export…', flush=True)
         run([cargo,'run','--locked','-p','backend','--bin','import_campsites','--',
-             '--input',str(source),'--dry-run' if dry_run else '--apply'],self.env)
+             '--input',str(source),'--dry-run' if dry_run else '--apply', *([] if dry_run else ['--sync'])],self.env)
 
     def python_service(self, name, requirements, command):
         venv = LOCAL/f'.venv-{name}'
@@ -279,6 +283,7 @@ def main():
             if args.mode=='import':
                 print('Import complete. Local data is retained; PostgreSQL will stop.',flush=True)
                 return
+            session.spawn('catalog-watch',[tool('cargo'),'run','--locked','-p','backend','--bin','import_campsites','--','--input',str(source),'--apply','--sync','--watch'])
             redis_port=int(env.get('LOCAL_REDIS_PORT','56379'))
             if not 1024<=redis_port<=65535:
                 raise RuntimeError('LOCAL_REDIS_PORT must be between 1024 and 65535.')

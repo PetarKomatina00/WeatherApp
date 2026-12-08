@@ -20,7 +20,7 @@
       <p>Izaberite grad i proširite krug. Pretraga počinje tek kada pritisnete dugme.</p></header>
       <form class="camping-form">
         <label>Grad<select name="city" required disabled><option value="">Učitavanje gradova…</option></select></label>
-        <label>Radijus (km)<input name="radius" type="number" min="1" max="200" step="0.1" value="25" required></label>
+        <label>Radijus (km)<input name="radius" type="number" min="1" max="200" step="5" value="25" required></label>
         <label>Dolazak<input name="arrival" type="date" disabled></label>
         <label>Odlazak<input name="departure" type="date" required></label>
         <button type="submit" disabled>Pronađi kampove</button>

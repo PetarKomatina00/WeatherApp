@@ -72,6 +72,50 @@ def verify_real_input(path, env):
         empty.write_text('{"elements":[]}')
         subprocess.run([str(ROOT / 'target/debug/import_campsites'), '--input', str(empty), '--apply'], env=env, check=True)
     assert before == snapshot()
+    with tempfile.TemporaryDirectory() as tmp:
+        watched = Path(tmp) / 'catalog.json'
+        watched.write_bytes(original)
+        sync_command = [str(ROOT / 'target/debug/import_campsites'), '--input', str(watched), '--apply', '--sync']
+        # A malformed/empty authoritative snapshot must not erase the database.
+        watched.write_text('{"elements":[]}')
+        assert subprocess.run(sync_command, env=env, capture_output=True).returncode != 0
+        assert before == snapshot()
+        watched.write_bytes(original)
+        watcher = subprocess.Popen([*sync_command, '--watch'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            time.sleep(1)
+            reduced = dict(payload, elements=payload['elements'][1:])
+            # Atomic replacement reproduces editors that save by rename.
+            replacement = Path(tmp) / 'replacement.json'
+            replacement.write_text(json.dumps(reduced))
+            replacement.replace(watched)
+            deadline = time.monotonic() + 15
+            while sql('SELECT count(*) FROM campsite_sources') != str(accepted - 1):
+                if watcher.poll() is not None or time.monotonic() > deadline:
+                    raise AssertionError('Watcher did not synchronize changed catalog')
+                time.sleep(.2)
+            assert sql('SELECT count(*) FROM campsites') == str(accepted - 1)
+            watched.write_bytes(original)
+            deadline = time.monotonic() + 15
+            while sql('SELECT count(*) FROM campsite_sources') != str(accepted):
+                assert time.monotonic() < deadline
+                time.sleep(.2)
+        finally:
+            watcher.terminate()
+            watcher.wait(timeout=5)
+        # Another source keeps its campsite and protected values when OSM disappears.
+        first_id = next(iter(expected))
+        # IDs originate in validated numeric OSM identifiers, not free-form tags.
+        assert re.fullmatch(r'(node|way|relation)/[0-9]+', first_id)
+        sql(f"INSERT INTO campsite_sources(campsite_id,source,external_id,source_url,field_provenance) SELECT campsite_id,'manual','sync-protection-test','https://example.invalid/','{{}}'::jsonb FROM campsite_sources WHERE source='openstreetmap' AND external_id='{first_id}'")
+        watched.write_text(json.dumps(dict(payload, elements=payload['elements'][1:])))
+        subprocess.run(sync_command, env=env, check=True, stdout=subprocess.DEVNULL)
+        assert sql("SELECT count(*) FROM campsite_sources WHERE source='manual'") == '1'
+        assert sql('SELECT count(*) FROM campsites') == str(accepted)
+        watched.write_bytes(original)
+        subprocess.run(sync_command, env=env, check=True, stdout=subprocess.DEVNULL)
+        sql("DELETE FROM campsite_sources WHERE source='manual' AND external_id='sync-protection-test'")
+    print('PASS: empty sync rejected; live file replacement removes obsolete OSM records and re-adds restored records')
     assert path.read_bytes() == original, 'Original export was modified'
     print(f'PASS: real export, {len(payload["elements"])} input records, {accepted} accepted source objects, {skipped} skipped; repeat import and empty import preserve identities and values')
     print(f'Input SHA-256: {digest}')

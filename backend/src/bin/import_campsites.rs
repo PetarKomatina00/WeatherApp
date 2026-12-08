@@ -250,11 +250,48 @@ fn apply_transaction(conn: &mut PgConnection, camps: &[Camp]) -> QueryResult<()>
     println!("Transaction: new={inserted}, updated={updated}, unchanged={unchanged}");
     Ok(())
 }
+// Synchronization is explicit and only removes obsolete OpenStreetMap ownership.
+fn synchronize(conn: &mut PgConnection, camps: &[Camp]) -> QueryResult<()> {
+    conn.transaction(|conn| {
+        apply_transaction(conn, camps)?; // Includes the shared transaction advisory lock.
+        // Missing source-owned fields become unknown instead of retaining stale values.
+        for c in camps {
+            let mut absent = Vec::new();
+            if c.name.is_none() { absent.push(("campsites", "name")); }
+            for key in ["city", "region", "description", "website"] {
+                if !c.fields.contains_key(key) { absent.push(("campsites", key)); }
+            }
+            for (key, value) in ["has_toilet", "has_shower", "has_parking", "has_electricity", "has_wifi", "has_refrigerator", "has_drinking_water", "is_pet_friendly"].iter().zip(&c.amenities) {
+                if value.is_none() { absent.push(("campsite_amenities", *key)); }
+            }
+            for (table, key) in absent {
+                let id_column = if table == "campsites" { "id" } else { "campsite_id" };
+                diesel::sql_query(format!("UPDATE {table} c SET {key}=NULL WHERE c.{id_column}=(SELECT campsite_id FROM campsite_sources WHERE source='openstreetmap' AND external_id=$1) AND c.{key} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM campsite_sources s WHERE s.campsite_id=c.{id_column} AND s.source<>'openstreetmap' AND s.field_provenance ? '{key}')"))
+                    .bind::<Text, _>(&c.external).execute(conn)?;
+            }
+        }
+        let ids: Vec<String> = camps.iter().map(|c| c.external.clone()).collect();
+        conn.batch_execute("CREATE TEMP TABLE obsolete_catalog_sources ON COMMIT DROP AS SELECT id,campsite_id FROM campsite_sources WHERE false;")?;
+        diesel::sql_query("INSERT INTO obsolete_catalog_sources SELECT id,campsite_id FROM campsite_sources WHERE source='openstreetmap' AND NOT (external_id = ANY($1))")
+            .bind::<diesel::sql_types::Array<Text>, _>(&ids).execute(conn)?;
+        for table in ["campsite_contacts", "campsite_prices", "campsite_rentals"] {
+            diesel::sql_query(format!("DELETE FROM {table} WHERE source_id IN (SELECT id FROM obsolete_catalog_sources)")).execute(conn)?;
+        }
+        let removed = diesel::sql_query("DELETE FROM campsite_sources WHERE id IN (SELECT id FROM obsolete_catalog_sources)").execute(conn)?;
+        conn.batch_execute("DELETE FROM campsite_amenities WHERE campsite_id IN (SELECT campsite_id FROM obsolete_catalog_sources) AND NOT EXISTS (SELECT 1 FROM campsite_sources s WHERE s.campsite_id=campsite_amenities.campsite_id);
+            DELETE FROM campsites WHERE id IN (SELECT campsite_id FROM obsolete_catalog_sources) AND NOT EXISTS (SELECT 1 FROM campsite_sources s WHERE s.campsite_id=campsites.id);")?;
+        println!("Synchronization: removed {removed} obsolete OSM sources");
+        Ok(())
+    })
+}
+
 fn run() -> Result<(), Box<dyn Error>> {
     let mut endpoint = "https://overpass-api.de/api/interpreter".to_string();
     let mut input = None;
     let mut output = None;
     let mut write = false;
+    let mut sync = false;
+    let mut watch = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -262,13 +299,22 @@ fn run() -> Result<(), Box<dyn Error>> {
             "--input" => input = Some(args.next().ok_or("--input requires a file")?),
             "--output" => output = Some(args.next().ok_or("--output requires a file")?),
             "--apply" => write = true,
+            "--sync" => sync = true,
+            "--watch" => watch = true,
             "--dry-run" => {}
             "--help" => {
-                println!("import_campsites [--input FILE] [--output FILE] [--endpoint URL] [--apply]\nDefault: validation only. DATABASE_URL is required only for --apply.");
+                println!("import_campsites [--input FILE] [--output FILE] [--endpoint URL] [--apply]\n--sync removes missing OSM records; --watch checks the input every two seconds.\nDefault: validation only. DATABASE_URL is required only for --apply.");
                 return Ok(());
             }
             _ => return Err("Unknown argument".into()),
         }
+    }
+    if (sync || watch) && (!write || input.is_none()) {
+        return Err("--sync/--watch require --input and --apply".into());
+    }
+    let watch_input = input.clone();
+    if watch {
+        let _ = std::fs::remove_file("/tmp/weatherapp-catalog-ready");
     }
     if ![
         "https://overpass-api.de/api/interpreter",
@@ -338,10 +384,44 @@ fn run() -> Result<(), Box<dyn Error>> {
         let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is required")?;
         let mut conn = PgConnection::establish(&url)
             .map_err(|_| "Database connection failed (credentials omitted)")?;
-        apply(&mut conn, &camps)?;
+        if sync {
+            let response: Response = serde_json::from_slice(&bytes)?;
+            if camps.is_empty() || camps.len() != response.elements.len() {
+                return Err("Synchronization requires a nonempty fully valid catalog".into());
+            }
+            synchronize(&mut conn, &camps)?;
+        } else {
+            apply(&mut conn, &camps)?;
+        }
         println!("Import committed: {} source records checked", camps.len());
     } else {
         println!("Dry run: no database connection or writes");
+    }
+    if watch {
+        std::fs::write("/tmp/weatherapp-catalog-ready", b"ready")?;
+        let path = watch_input.unwrap();
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let mut current = Vec::new();
+            let read = std::fs::File::open(&path)
+                .and_then(|file| file.take(LIMIT + 1).read_to_end(&mut current));
+            if read.is_err() {
+                eprintln!("Catalog temporarily unavailable; retaining the committed catalog and retrying.");
+                continue;
+            }
+            if current != bytes {
+                // Reuse the same validation and transactional import path.
+                let status = std::process::Command::new(std::env::current_exe()?)
+                    .args(["--input", &path, "--apply"])
+                    .args(if sync { vec!["--sync"] } else { vec![] })
+                    .status()?;
+                if !status.success() {
+                    eprintln!("Catalog update rejected; retaining the last committed catalog and retrying.");
+                    continue;
+                }
+                bytes = current;
+            }
+        }
     }
     Ok(())
 }
