@@ -2,7 +2,7 @@
 
 An authenticated user can retrieve the OpenWeather **5 day / 3 hour** forecast
 for a campsite already stored in PostgreSQL. This endpoint does not use One Call,
-make booking availability claims, or calculate warning thresholds.
+make booking availability claims. Backend application warnings are described below.
 
 ## User interface
 
@@ -35,6 +35,33 @@ bounded to 366 days.
 
 Provider references: [five-day forecast](https://openweathermap.org/api/forecast5)
 and [weather condition codes](https://openweathermap.org/api/weather-conditions).
+
+## Application warnings
+
+The backend calculates `days[].warnings` from that day's nonexpired, stay-covered
+slots, including partial days. The API exposes authoritative warnings for frontend presentation. Each warning has
+`code`, UTC `timestamp`, optional measured `value`, `threshold`, and `unit`.
+Warnings are calculated on each response, including cached data, so existing
+snapshot documents need no migration. Frontend presentation will label them **Procena aplikacije**.
+They are product advisories, not official meteorological alert levels or a safety
+guarantee. Weather does not change amenity matching or ranking.
+
+| Code | Inclusive default rule | Optional backend environment setting |
+| --- | --- | --- |
+| `thunderstorm` | Thunderstorm flag or condition in group 2xx | None |
+| `strong_wind` | Wind >= 10 m/s | `CAMPING_WARNING_WIND_M_S` |
+| `strong_gust` | Gust >= 15 m/s | `CAMPING_WARNING_GUST_M_S` |
+| `heavy_rain` | Rain >= 10 mm per 3-hour interval | `CAMPING_WARNING_RAIN_MM_3H` |
+| `low_temperature` | Temperature <= 5 degrees Celsius | `CAMPING_WARNING_COLD_C` |
+| `high_temperature` | Temperature >= 32 degrees Celsius | `CAMPING_WARNING_HEAT_C` |
+| `snow` | Positive snow amount or condition in group 6xx | None |
+
+Finite positive values are required for wind/gust/rain; temperatures must be
+within the accepted provider temperature range, with cold below heat. Invalid
+configuration returns a friendly temporary-unavailability error. Apply identical settings on all
+backend replicas. A precipitation probability alone does not trigger heavy rain.
+A snow condition without a positive volume does not invent a measured volume.
+Unavailable dates have no warnings. Frontend presentation is delivered separately.
 
 ## Configuration and migration
 
@@ -126,7 +153,7 @@ budget is not a guarantee against the provider's account-wide limit.
 Provider requests have 4-second connect/12-second overall timeouts, redirects
 disabled, a 512 KB body limit and a maximum accepted rolling horizon of five days.
 Unavailable data is never invented to fill the rest of a stay. Snapshot retention
-cleanup and meteorological warning thresholds remain separate work.
+cleanup remains separate work.
 
 ## Verification
 

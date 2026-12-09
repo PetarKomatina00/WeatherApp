@@ -1,4 +1,5 @@
-//! Authenticated, coordinate-bound five-day forecasts; no camping warning thresholds.
+//! Authenticated five-day forecasts with application warning thresholds.
+mod warnings;
 use super::forecast_control::ControlError;
 pub use super::forecast_control::ForecastResources;
 use crate::{jwt::jwt_guards::User, web_security::BrowserWrite, DbConnection};
@@ -16,6 +17,8 @@ use rocket::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Duration as StdDuration};
 use uuid::Uuid;
+pub use warnings::ForecastWarning;
+use warnings::Thresholds;
 
 pub struct Failure {
     status: Status,
@@ -87,6 +90,7 @@ pub struct ForecastDay {
     date: NaiveDate,
     status: &'static str,
     slots: Vec<ForecastSlot>,
+    warnings: Vec<ForecastWarning>,
 }
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct ForecastResponse {
@@ -218,7 +222,12 @@ fn normalize(document: ProviderDocument, fetched_at: DateTime<Utc>) -> Result<Sn
     })
 }
 
-fn response(input: &ForecastRequest, snapshot: Snapshot, now: DateTime<Utc>) -> ForecastResponse {
+fn response(
+    input: &ForecastRequest,
+    snapshot: Snapshot,
+    now: DateTime<Utc>,
+    thresholds: Thresholds,
+) -> ForecastResponse {
     let mut grouped: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for slot in snapshot.slots {
         if slot.timestamp >= now {
@@ -255,6 +264,7 @@ fn response(input: &ForecastRequest, snapshot: Snapshot, now: DateTime<Utc>) -> 
             } else {
                 "partial"
             },
+            warnings: warnings::evaluate(&slots, thresholds),
             slots,
         });
         date = date
@@ -392,6 +402,12 @@ pub async fn forecast(
             "Dolazak mora biti danas, a odlazak posle dolaska, najviše 366 dana kasnije.",
         ));
     }
+    let thresholds = Thresholds::configured().map_err(|_| {
+        failure(
+            Status::ServiceUnavailable,
+            "Prognoza trenutno nije podešena. Pokušajte ponovo kasnije.",
+        )
+    })?;
     let id = input.campsite_id.to_string();
     let location = db
         .run(move |conn| {
@@ -412,7 +428,7 @@ pub async fn forecast(
         .await
         .map_err(control_failure)?
     {
-        return Ok(Json(response(&input, snapshot, Utc::now())));
+        return Ok(Json(response(&input, snapshot, Utc::now(), thresholds)));
     }
     let key = std::env::var("WEATHER_API_KEY")
         .ok()
@@ -442,7 +458,7 @@ pub async fn forecast(
                 .map_err(|_| ControlError::Unavailable)?;
             Ok(snapshot)
         }).await.map_err(control_failure)?;
-    Ok(Json(response(&input, snapshot, Utc::now())))
+    Ok(Json(response(&input, snapshot, Utc::now(), thresholds)))
 }
 
 #[cfg(test)]
@@ -492,7 +508,12 @@ mod tests {
             timestamp,
         )
         .unwrap();
-        let result = response(&request("2026-12-09", "2026-12-19"), snapshot, timestamp);
+        let result = response(
+            &request("2026-12-09", "2026-12-19"),
+            snapshot,
+            timestamp,
+            Thresholds::default(),
+        );
         assert_eq!(result.days.len(), 10);
         assert_eq!(result.days[0].status, "partial");
         assert_eq!(result.days[1].status, "available");
@@ -519,7 +540,12 @@ mod tests {
             timestamp,
         )
         .unwrap();
-        let result = response(&request("2026-03-28", "2026-03-31"), snapshot, timestamp);
+        let result = response(
+            &request("2026-03-28", "2026-03-31"),
+            snapshot,
+            timestamp,
+            Thresholds::default(),
+        );
         assert_eq!(result.days[0].status, "unavailable");
         assert_eq!(result.days[1].slots.len(), 1);
         assert_eq!(result.days[2].slots.len(), 1);
@@ -540,6 +566,7 @@ mod tests {
             &request("2026-12-09", "2026-12-10"),
             snapshot,
             timestamp + Duration::hours(4),
+            Thresholds::default(),
         );
         assert_eq!(result.days[0].status, "partial");
         assert!(result.days[0]
