@@ -12,7 +12,19 @@ const cities=[{id:'beograd',name:'Beograd',latitude:44.8125,longitude:20.4612}];
 function forecast(request){
  const index=Number(request.campsite_id.slice(5));
  const weather=index===0?{weather_ids:[211,501],description:'Grmljavina sa kišom',rain_mm_3h:3,snow_mm_3h:0,thunderstorm:true}:index===1?{weather_ids:[601],description:'Sneg',rain_mm_3h:0,snow_mm_3h:4,thunderstorm:false}:{weather_ids:[800],description:'Vedro <img src=x onerror=alert(1)>',rain_mm_3h:0,snow_mm_3h:0,thunderstorm:false};
- return {campsite_id:request.campsite_id,fetched_at:'2026-12-09T12:00:00Z',source:'OpenWeather',days:Array.from({length:10},(_,i)=>({date:`2026-12-${String(9+i).padStart(2,'0')}`,status:i<5?(i===0?'partial':'available'):'unavailable',slots:i<5?[{timestamp:`2026-12-${String(9+i).padStart(2,'0')}T15:00:00Z`,temperature_c:5+index,precipitation_probability:.8,wind_m_s:4,...weather}]:[]}))};
+ return {campsite_id:request.campsite_id,fetched_at:'2026-12-09T12:00:00Z',source:'OpenWeather',days:Array.from({length:10},(_,i)=>{
+  const date=`2026-12-${String(9+i).padStart(2,'0')}`,timestamp=`${date}T15:00:00Z`;
+  const warnings=index===0?[
+   {code:'thunderstorm',timestamp,value:null,threshold:null,unit:null},
+   {code:'strong_wind',timestamp,value:10,threshold:10,unit:'m/s'},
+   {code:'strong_gust',timestamp,value:15,threshold:15,unit:'m/s'},
+   {code:'heavy_rain',timestamp,value:10,threshold:10,unit:'mm/3h'},
+   {code:'low_temperature',timestamp,value:5,threshold:5,unit:'°C'},
+   {code:'high_temperature',timestamp,value:32,threshold:32,unit:'°C'},
+   {code:'private_provider_code',timestamp,value:99},
+  ]:index===1?[{code:'snow',timestamp,value:4,threshold:null,unit:'mm/3h'}]:[];
+  return {date,status:i<5?(i===0?'partial':'available'):'unavailable',warnings,slots:i<5?[{timestamp,temperature_c:5+index,precipitation_probability:.8,wind_m_s:index===2?99:4,...weather}]:[]};
+ })};
 }
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
@@ -77,16 +89,26 @@ const server=http.createServer((req,res)=>{
   assert.equal(calls.length,7);assert.ok(maxActive<=3,'At most 3 parallel forecast requests');
   assert.equal(await page.getByRole('button',{name:'Prognoza za boravak',exact:true}).count(),0);
   const first=page.locator('.camping-result').filter({has:page.getByRole('heading',{name:'Test kamp 0',exact:true})});
-  assert.match(await first.locator('.camping-weather-card').innerText(),/Kiša/);
+  assert.match(await first.locator('.camping-weather-card').innerText(),/Obilnije padavine/);
   assert.match(await first.locator('.camping-weather-card').innerText(),/Grmljavina/);
+  assert.equal(await first.locator('.camping-weather-warning-badges li').filter({hasText:'Grmljavina'}).count(),1,'Warning summary deduplicates all days');
+  assert.equal(await first.locator('.camping-weather-badges .camping-weather-thunder,.camping-weather-badges .camping-weather-rain').count(),0,'Warnings replace duplicate ordinary phenomenon badges');
+  assert.match(await first.locator('.camping-weather-warning-badges').innerText(),/Jak vetar/);
+  const third=page.locator('.camping-result').filter({has:page.getByRole('heading',{name:'Test kamp 2',exact:true})});
+  assert.equal(await third.locator('.camping-weather-warning-badges').count(),0,'Frontend cannot invent warning thresholds from raw weather');
   const second=page.locator('.camping-result').filter({has:page.getByRole('heading',{name:'Test kamp 1',exact:true})});
   assert.match(await second.locator('.camping-weather-card').innerText(),/Sneg/);
   assert.ok(!(await page.locator('.camping-results').innerText()).includes('Private provider detail'));
   const before=calls.length;
   await page.getByRole('button',{name:'Vremenska prognoza',exact:true}).click();
   await page.getByRole('dialog').waitFor();
+  assert.match(await page.locator('.camping-weather-alerts').innerText(),/Procena aplikacije/);
+  assert.match(await page.locator('.camping-weather-alerts').innerText(),/16:00.*10 m\/s/);
+  assert.equal(await page.locator('.camping-weather-day[data-date="2026-12-09"] .camping-weather-day-warning').innerText(),'⚠ Upozorenja');
   await page.locator('.camping-weather-day[data-date="2026-12-17"]').click();
   assert.match(await page.locator('.camping-weather-panel').innerText(),/Prognoza još nije dostupna/);
+  assert.equal(await page.locator('.camping-weather-alerts').count(),0,'Unavailable days never show warnings from supplied fixtures');
+  assert.equal(await page.locator('.camping-weather-day[data-date="2026-12-17"] .camping-weather-day-warning').innerText(),'');
   await page.locator('.camping-weather-camp').selectOption('camp-1');
   await page.locator('.camping-weather-day[data-date="2026-12-09"]').click();
   assert.match(await page.locator('.camping-weather-panel').innerText(),/Sneg|sneg/);
@@ -123,6 +145,6 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>window.weatherLogins===2);
   assert.equal(calls.length,beforeGuest,'Guest search never schedules forecasts');
   assert.deepEqual(errors,[]);
-  console.log('PASS: automatic forecasts, bounded concurrency, per-camp rain/thunder/snow, partial/unavailable dates, no display fetches, scoped retry, cancellation, 429, login and mobile');
+  console.log('PASS: backend warnings, unavailable date suppression, automatic forecasts, bounded concurrency, per-camp rain/thunder/snow, partial/unavailable dates, no display fetches, scoped retry, cancellation, 429, login and mobile');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -54,6 +54,14 @@
     return values.length ? Math.max(...values) : null;
   };
 
+  // Thresholds belong to the backend; these labels only present its decisions.
+  const warningLabels = {
+    thunderstorm: ['⛈', 'Grmljavina', ''], strong_wind: ['💨', 'Jak vetar', 'm/s'],
+    strong_gust: ['💨', 'Jaki udari vetra', 'm/s'], heavy_rain: ['🌧', 'Obilnije padavine', 'mm / 3 h'],
+    low_temperature: ['❄', 'Niska temperatura', '°C'], high_temperature: ['🌡', 'Visoka temperatura', '°C'],
+    snow: ['🌨', 'Sneg ili susnežica', 'mm / 3 h']
+  };
+
   window.createCampingWeather = ({backend, request, campsites, openDialog, closeDialog, isCurrent}) => {
     const dates = stayDates(request);
     const records = new Map(campsites.map(camp => [String(camp.id), {camp, status: 'queued', forecast: null, cards: [], retryAt: 0, message: ''}]));
@@ -86,6 +94,11 @@
       });
     };
     const allSlots = record => dates.flatMap(date => daySlots(record, date));
+    const dayWarnings = (record, date) => {
+      const slots = daySlots(record, date), timestamps = new Set(slots.map(slot => new Date(slot.timestamp).getTime()));
+      const warnings = actualDay(record, date)?.warnings;
+      return Array.isArray(warnings) ? warnings.filter(warning => warning && Object.hasOwn(warningLabels, warning.code) && timestamps.has(new Date(warning.timestamp).getTime())) : [];
+    };
     const coverage = record => {
       const available = dates.filter(date => daySlots(record, date).length > 0);
       const partial = available.filter(date => actualDay(record, date)?.status === 'partial');
@@ -103,14 +116,21 @@
     };
     const updateCard = record => {
       const slots = allSlots(record), found = hazards(slots);
+      const warnings = [...new Map(dates.flatMap(date => dayWarnings(record, date)).map(warning => [warning.code, warning])).values()];
+      const warningCodes = new Set(warnings.map(warning => warning.code));
       for (const area of record.cards) {
         area.replaceChildren();
         area.append(element('p', stateText(record), 'camping-weather-card-state'));
         area.classList.toggle('is-error', record.status === 'error');
         if (record.status === 'ready' && slots.length) {
           const badges = element('ul', '', 'camping-weather-badges');badges.setAttribute('aria-label', 'Pojave u dostupnim terminima boravka');
-          for (const [key, label] of [['rain', '🌧 Kiša'], ['thunder', '⛈ Grmljavina'], ['snow', '❄ Sneg']]) if (found[key]) badges.append(element('li', label, `camping-weather-${key}`));
+          for (const [key, label, warning] of [['rain', '🌧 Kiša', 'heavy_rain'], ['thunder', '⛈ Grmljavina', 'thunderstorm'], ['snow', '❄ Sneg', 'snow']]) if (found[key] && !warningCodes.has(warning)) badges.append(element('li', label, `camping-weather-${key}`));
           if (badges.childElementCount) area.append(badges, element('p', 'U dostupnom delu prognoze.', 'camping-weather-hint'));
+          if (warnings.length) {
+            const list = element('ul', '', 'camping-weather-warning-badges');list.setAttribute('aria-label', 'Upozorenja aplikacije');
+            for (const warning of warnings) {const [icon, label] = warningLabels[warning.code];list.append(element('li', `${icon} ${label}`));}
+            area.append(list, element('p', 'Procena aplikacije · samo dostupni termini.', 'camping-weather-hint'));
+          }
         }
       }
     };
@@ -143,6 +163,18 @@
       const hero = element('div', '', 'camping-weather-hero');
       const icon = element('span', symbol(slots));icon.setAttribute('aria-hidden', 'true');
       hero.append(icon, element('strong', `${temperatureRange(slots)} C`));header.append(title, hero);panel.append(header);
+      const warnings = dayWarnings(record, selectedDate);
+      if (warnings.length) {
+        const section = element('section', '', 'camping-weather-alerts');
+        section.setAttribute('aria-label', 'Upozorenja za izabrani dan');
+        section.append(element('h5', 'Procena aplikacije'), element('p', 'Upozorenja obuhvataju samo dostupne termine prognoze.', 'camping-weather-hint'));
+        const list = element('ul');
+        for (const warning of warnings) {
+          const [icon, label, unit] = warningLabels[warning.code];
+          list.append(element('li', `${icon} ${label} · ${dateLabel(selectedDate, {day: 'numeric', month: 'long'})}, ${timeLabel(warning.timestamp)}${finite(warning.value) ? ` · ${number(warning.value)} ${unit}` : ''}`));
+        }
+        section.append(list);panel.append(section);
+      }
       const metrics = element('dl', '', 'camping-weather-metrics');
       const probability = max(slots, 'precipitation_probability');
       for (const [label, value] of [['🌧 Kiša', `${number(sum(slots, 'rain_mm_3h'))} mm`], ['❄ Sneg', `${number(sum(slots, 'snow_mm_3h'))} mm`], ['Najveća verovatnoća padavina', `${finite(probability) ? Math.round(probability * 100) : '—'}%`], ['Najveća brzina vetra', `${number(max(slots, 'wind_m_s'))} m/s`]]) {
@@ -172,11 +204,13 @@
         button.setAttribute('aria-pressed', String(date === selectedDate));
         button.classList.toggle('is-selected', date === selectedDate);
         button.classList.toggle('is-unavailable', record.status === 'ready' && !slots.length);
+        const warnings = dayWarnings(record, date);
         const note = record.status !== 'ready' ? 'Čeka se prognoza' : !slots.length ? 'Bez podataka' : actual.status === 'partial' ? 'Delimično' : 'Dostupno';
         button.querySelector('.camping-weather-day-icon').textContent = symbol(slots);
         button.querySelector('.camping-weather-day-temperature').textContent = temperatureRange(slots);
         button.querySelector('.camping-weather-day-note').textContent = note;
-        button.setAttribute('aria-label', `${dateLabel(date, {weekday: 'long', day: 'numeric', month: 'long'})}: ${note}${slots.length ? `, ${temperatureRange(slots)}` : ''}`);
+        button.querySelector('.camping-weather-day-warning').textContent = warnings.length ? '⚠ Upozorenja' : '';
+        button.setAttribute('aria-label', `${dateLabel(date, {weekday: 'long', day: 'numeric', month: 'long'})}: ${note}${slots.length ? `, ${temperatureRange(slots)}` : ''}${warnings.length ? ', postoje upozorenja aplikacije' : ''}`);
       }
       renderDetail(record);
     };
@@ -203,7 +237,7 @@
       for (const date of dates) {
         const button = element('button', '', 'camping-weather-day');button.type = 'button';button.dataset.date = date;
         const icon = element('span', '◷', 'camping-weather-day-icon');icon.setAttribute('aria-hidden', 'true');
-        button.append(element('strong', dateLabel(date, {weekday: 'short', day: '2-digit', month: '2-digit'})), icon, element('span', '—', 'camping-weather-day-temperature'), element('span', '', 'camping-weather-day-note'));
+        button.append(element('strong', dateLabel(date, {weekday: 'short', day: '2-digit', month: '2-digit'})), icon, element('span', '—', 'camping-weather-day-temperature'), element('span', '', 'camping-weather-day-note'), element('span', '', 'camping-weather-day-warning'));
         button.addEventListener('click', () => {selectedDate = date;renderModal(records.get(selectedId));});
         strip.append(button);dayButtons.set(date, button);
       }

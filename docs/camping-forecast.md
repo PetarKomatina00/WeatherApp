@@ -39,10 +39,11 @@ and [weather condition codes](https://openweathermap.org/api/weather-conditions)
 ## Application warnings
 
 The backend calculates `days[].warnings` from that day's nonexpired, stay-covered
-slots, including partial days. The API exposes authoritative warnings for frontend presentation. Each warning has
+slots, including partial days. The browser displays these authoritative warnings;
+it does not calculate its own temperature/wind/rain thresholds. Each warning has
 `code`, UTC `timestamp`, optional measured `value`, `threshold`, and `unit`.
 Warnings are calculated on each response, including cached data, so existing
-snapshot documents need no migration. Frontend presentation will label them **Procena aplikacije**.
+snapshot documents need no migration. The UI labels them **Procena aplikacije**.
 They are product advisories, not official meteorological alert levels or a safety
 guarantee. Weather does not change amenity matching or ranking.
 
@@ -61,7 +62,8 @@ within the accepted provider temperature range, with cold below heat. Invalid
 configuration returns a friendly temporary-unavailability error. Apply identical settings on all
 backend replicas. A precipitation probability alone does not trigger heavy rain.
 A snow condition without a positive volume does not invent a measured volume.
-Unavailable dates have no warnings. Frontend presentation is delivered separately.
+Unavailable dates have no warnings. Repeated codes get one compact card badge,
+while the modal lists individual dated forecast terms and triggering values.
 
 ## Configuration and migration
 

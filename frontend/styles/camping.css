@@ -122,3 +122,10 @@
 .camping-weather-panel.is-empty{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#f5f6f0}.camping-weather-panel.is-empty h4{font-size:1rem;margin:.5rem 0;line-height:1.6}.camping-weather-empty-icon{font-size:2.3rem;color:#8b9783}.camping-weather-footnote{font-size:.7rem;color:#77826f;line-height:1.7;margin:1rem 0 0;padding-top:.8rem;border-top:1px solid #e6eadf}
 @media(max-width:700px){.camping-weather-controls{flex-direction:column;align-items:stretch}.camping-weather-meta{max-width:none;text-align:left}.camping-weather-detail-head{align-items:flex-start;flex-direction:column}.camping-weather-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.camping-weather-hero strong{font-size:1.2rem}.camping-weather-toolbar{padding:.9rem}.camping-weather-panel{padding:.9rem}.camping-weather-day{scroll-margin-inline:.5rem}}
 @media(max-width:380px){.camping-weather-toolbar .camping-weather-open{width:100%}.camping-weather-intervals{grid-template-columns:minmax(0,1fr)}.camping-weather-hero{gap:.5rem}.camping-weather-hero strong{font-size:1.1rem}.camping-weather-metrics>div{padding:.6rem}.camping-weather-metrics dd{font-size:.9rem}}
+
+/* Backend warnings remain distinct from ordinary weather phenomena. */
+.camping-weather-warning-badges{display:flex;flex-wrap:wrap;gap:.35rem;list-style:none;margin:.6rem 0 .2rem;padding:0}
+.camping-weather-warning-badges li{padding:.3rem .5rem;background:#fff1df;border:1px solid #efd1a1;border-radius:6px;color:#795019;font-size:.73rem;font-weight:650}
+.camping-weather-day-warning{font-size:.63rem;font-weight:700;color:#85591b;min-height:.8rem}
+.camping-weather-alerts{margin:1rem 0;padding:.85rem 1rem;border:1px solid #ebd2a7;border-left:4px solid #b98532;border-radius:9px;background:#fff8ed;color:#6f4d20}
+.camping-weather-alerts h5{font-size:.85rem;margin:0}.camping-weather-alerts ul{padding-left:1.2rem;margin:.6rem 0 0;display:grid;gap:.45rem;font-size:.8rem;line-height:1.65}
