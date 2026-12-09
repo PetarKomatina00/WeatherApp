@@ -94,3 +94,12 @@ current slice. See [behavior and limitations](camping-filtering.md),
 [crawler operation](campsite-crawlers.md) and the
 [phase verification report](camping-phase3-report.md). User review and commit/push
 approval remain pending.
+
+## Phase 4: forecast and stay coverage
+
+The weather slice combines authenticated campsite discovery with automatic
+forecast retrieval. One display button above the results opens daily forecast
+cards and a campsite selector. It uses the free OpenWeather five-day/three-hour product at catalog
+coordinates, preserves rain and thunderstorm data, and distinguishes available,
+partial and unavailable stay dates. This slice does not add warning thresholds
+or change amenity ranking. See [configuration and behavior](camping-forecast.md).

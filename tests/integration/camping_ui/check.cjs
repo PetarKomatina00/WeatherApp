@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const built=Boolean(process.argv[2]);
 const root=path.resolve(process.argv[2]||'frontend/public');
-let searches=0, mode='ok', lastRequest;
+let searches=0, mode='ok', lastRequest, forecastMode='ok', forecastCalls=0, lastForecast;
 const cities=JSON.parse(fs.readFileSync(path.resolve('backend/data/serbian-cities.json'),'utf8'));
 // Controlled API responses exercise UI composition independently of ranking tests.
 const websiteEnrichment=()=>({
@@ -34,6 +34,15 @@ const server=http.createServer((req,res)=>{
  if(url.pathname==='/config.json')return json(200,{backend_url:'/backend'});
  if(url.pathname==='/backend/whoami'||url.pathname==='/backend/get/user/claim')return json(403,{});
  if(url.pathname==='/backend/camping/options')return json(200,{today:'2026-12-08',cities});
+ if(url.pathname==='/backend/camping/forecast'){
+  forecastCalls++;let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
+   lastForecast=JSON.parse(body);
+   assert.equal(req.headers['x-weather-request'],'1');
+   if(forecastMode==='unauthorized')return json(401,{error:'Prijavite se.'});
+   if(forecastMode==='error'){res.writeHead(502,{'Content-Type':'text/html'});return res.end('<html>provider secret</html>');}
+   json(200,{campsite_id:lastForecast.campsite_id,fetched_at:'2026-12-08T12:00:00Z',source:'OpenWeather',days:Array.from({length:10},(_,i)=>({date:`2026-12-${String(8+i).padStart(2,'0')}`,status:i<5?(i===0?'partial':'available'):'unavailable',slots:i<5?[{timestamp:`2026-12-${String(8+i).padStart(2,'0')}T15:00:00Z`,temperature_c:12,weather_ids:[211],description:'Grmljavina sa kišom',rain_mm_3h:3,snow_mm_3h:0,precipitation_probability:.8,wind_m_s:4,thunderstorm:true}]:[]}))});
+  });return;
+ }
  if(url.pathname==='/backend/camping/search'){
   searches++;let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
    lastRequest=JSON.parse(body);
@@ -57,7 +66,7 @@ const server=http.createServer((req,res)=>{
  if(url.pathname==='/'){
   res.setHeader('Content-Type','text/html');
   if(built)return fs.createReadStream(path.join(root,'index.html')).pipe(res);
-  return res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><link rel="stylesheet" href="/camping.css"><script src="/vendor/leaflet/leaflet.js"></script><script src="/camping-planner.js"></script><div id="planner" class="camping-planner"></div><script>mountCampingPlanner(document.getElementById("planner"),"/backend")</script>');
+  return res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/vendor/leaflet/leaflet.css"><link rel="stylesheet" href="/camping.css"><script src="/vendor/leaflet/leaflet.js"></script><script src="/camping-weather.js"></script><script src="/camping-planner.js"></script><div id="planner" class="camping-planner"></div><script>mountCampingPlanner(document.getElementById("planner"),"/backend")</script>');
  }
  const file=url.pathname==='/camping.css'?path.resolve('frontend/styles/camping.css'):path.join(root,decodeURIComponent(url.pathname));
  if(!file.startsWith(root+path.sep)&&url.pathname!=='/camping.css'){res.writeHead(403);return res.end();}
@@ -97,7 +106,7 @@ const server=http.createServer((req,res)=>{
   await page.locator('[name=radius]').fill('50');
   assert.ok(Math.abs((await diameter())/expandedDiameter-.25)<.04,'Smaller radius retains zoom level');
   await page.locator('[name=city]').selectOption('novi-sad');
-  await page.locator('[name=departure]').fill('2026-12-12');
+  await page.locator('[name=departure]').fill('2026-12-18');
   assert.equal(searches,0);
   await page.evaluate(()=>{window.searchLoginEvents=0;window.addEventListener('camping-login-required',()=>window.searchLoginEvents++);});
   mode='unauthorized';
@@ -130,6 +139,15 @@ const server=http.createServer((req,res)=>{
   assert.equal(searches,1);assert.equal(lastRequest.radius_km,50);assert.equal(lastRequest.city_id,'novi-sad');
   assert.equal(await page.locator('.camping-result img').count(),0);
   assert.ok((await page.locator('.camping-result').first().textContent()).includes('<img src=x onerror=alert(1)>'));
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-progress')?.dataset.completed==='3');
+  assert.equal(await page.getByRole('button',{name:'Prognoza za boravak',exact:true}).count(),0);
+  const beforeDisplay=forecastCalls;
+  await page.getByRole('button',{name:'Vremenska prognoza',exact:true}).click();
+  await page.getByRole('dialog').waitFor();
+  await page.locator('.camping-weather-day[data-date="2026-12-17"]').click();
+  await page.locator('.camping-weather-panel').getByText(/Prognoza još nije dostupna/).first().waitFor();
+  assert.equal(forecastCalls,beforeDisplay,'Opening weather and choosing a day must not fetch');
+  await page.keyboard.press('Escape');
   await page.screenshot({path:'/tmp/weather-camping-cards-desktop.png',fullPage:true});
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));

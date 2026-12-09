@@ -6,7 +6,32 @@ make booking availability claims, or calculate warning thresholds.
 
 ## User interface
 
-The automatic daily-card presentation is delivered separately from this API.
+**Pronađi kampove** starts authenticated campsite discovery and then automatically
+queues forecasts for every returned campsite, at most three requests at a time.
+Results display before weather finishes; a weather failure never discards search
+results or changes amenity ranking. The per-card fetch button is removed.
+
+One **Vremenska prognoza** button above the result sections opens the chosen daily
+card presentation. It reads this search's already fetched data without making
+another request. Select a campsite and local date to see temperature range,
+rain/snow totals, maximum precipitation probability/wind and three-hour intervals.
+The shared dialog retains X/Escape dismissal, focus containment and restoration.
+Day/campsite controls remain in place during progressive updates.
+
+Cards show labeled rain, thunderstorm and snow badges only for available intervals
+within that campsite's selected stay. Missing days remain unknown; partial days
+are identified. Rain/snow are millimetres per provider interval, not snow depth.
+The coverage explanation accounts for five rolling days intersecting six dates.
+
+HTTP 401 stops scheduling and opens the existing Auth0 login modal once through
+`camping-login-required`; server-side User authorization remains mandatory. Each
+forecast has a 25-second browser deadline. Search changes/unmounting cancel the
+queue and ignore obsolete replies. HTTP/JSON/network errors are friendly and may
+be retried per campsite in the modal; retry does not repeat campsite discovery.
+HTTP 429 pauses new work for Retry-After and enables explicit retry after the
+countdown. No unbounded automatic retry loop is used. CORS exposes Retry-After
+for the separate local frontend/backend ports. Departure remains exclusive and
+bounded to 366 days.
 
 Provider references: [five-day forecast](https://openweathermap.org/api/forecast5)
 and [weather condition codes](https://openweathermap.org/api/weather-conditions).
@@ -146,3 +171,20 @@ intervals. During that initial check local PostgreSQL on port 55432 was
 stopped and the Docker PostgreSQL migration was applied. Later orchestration
 verification also reached the migrated native PostgreSQL instance successfully. Commit execution was not approved, so this slice remains
 uncommitted for review.
+
+## Combined-search verification
+
+The selected daily-card presentation was integrated after the user chose option 1.
+Source Chromium checks passed for automatic forecast scheduling of all seven
+fixture campsites, at most three concurrent requests, per-location rain/thunder/
+snow, partial and unavailable dates, no requests on display/selection, scoped
+retry, safe HTML failures, cancellation of stale searches, HTTP 429/401 and
+320px mobile layout. Both source and production-release browser suites passed.
+Existing campsite/filter/details regression checks passed. The Retry-After CORS
+exposure was additionally verified with an allowed cross-origin request.
+
+All 15 forecast tests passed together with local Redis and PostgreSQL, including
+the mocked HTTP-to-database route and cross-pool budget/in-flight checks. The live
+OpenWeather access check documented earlier was not repeated for this UI change.
+Live Auth0 login was not part of these fixture tests. Changes remain local for
+user review; no new commit or push was executed.

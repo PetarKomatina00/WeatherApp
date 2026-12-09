@@ -1,6 +1,6 @@
 # Combined campsite search and weather
 
-Status: option 1 selected; implementation planned. Requested December 9, 2026.
+Status: option 1 selected; implementation and verification completed, awaiting user review. Requested December 9, 2026.
 
 ## Requested behavior
 
@@ -45,7 +45,7 @@ Status: option 1 selected; implementation planned. Requested December 9, 2026.
 | Long modal cannot be closed/accessed | Existing dialog pattern: X, Escape, scroll, focus containment and restoration | Keyboard and 320px browser test |
 
 Fresh PostgreSQL snapshots currently have a 15-minute reuse policy. Distributed
-in-flight deduplication and a forecast-only rolling request budget are planned.
+in-flight deduplication and a forecast-only rolling request budget now use Redis.
 The existing current-weather city endpoint is outside this forecast budget;
 account-wide coordination across both products remains in the separate quota backlog.
 Provider rate/budget settings must reflect the actual account allowance; do not
@@ -62,23 +62,23 @@ execution was declined, and existing uncommitted application changes must remain
    interactive HTML are ready for review. No application UI replacement before
    this decision; the standalone proposal HTML was not browser-verified.
    The production daily-card implementation has its own browser checks.
-3. [ ] Add explicit frontend per-search/per-campsite forecast state and connect
+3. [x] Add explicit frontend per-search/per-campsite forecast state and connect
    search completion to automatic forecast orchestration. Use the existing
    authenticated endpoints; no second user fetch action.
-4. [ ] Add bounded frontend scheduling. Queue every result location progressively;
+4. [x] Add bounded frontend scheduling. Queue every result location progressively;
    agree pagination if result volume calls for it rather than silently skipping
    campsites. Test that request count/concurrency stays within configured bounds.
-5. [ ] Reuse fresh snapshots and add shared in-flight deduplication. Simultaneous
+5. [x] Reuse fresh snapshots and add shared in-flight deduplication. Simultaneous
    identical requests across replicas should cause one provider call.
-6. [ ] Add shared forecast request budgeting (30/minute by default). Check multi-user/multi-instance usage
+6. [x] Add shared forecast request budgeting (30/minute by default). Check multi-user/multi-instance usage
    against configured account limits and define friendly retry/deferred states.
-7. [ ] Verify stale response rejection, cancellation and scoped failure/retry.
+7. [x] Verify stale response rejection, cancellation and scoped failure/retry.
    One failing forecast must not discard campsite results or other forecasts.
-8. [ ] Replace card fetch buttons with compact labeled rain/thunderstorm/snow
+8. [x] Replace card fetch buttons with compact labeled rain/thunderstorm/snow
    badges and loading/unknown/error states derived only from stay-covered slots.
-9. [ ] Implement the chosen modal above result cards with campsite/day selection,
+9. [x] Implement the chosen modal above result cards with campsite/day selection,
    actual weather values, inaccessible-date explanations and accessible closing.
-10. [ ] Verify the integrated flow and present for review. Cover guest/login,
+10. [x] Verify the integrated flow and present for review. Cover guest/login,
    real authenticated backend behavior with controlled provider data, long stays,
    partial boundaries, mixed failures, re-search, keyboard and mobile. Distinguish
    fixture tests from any live provider/Auth0 checks.
@@ -99,5 +99,6 @@ data and makes no external requests. It is not production implementation.
 
 ## Next step
 
-Implement option 1 with bounded automatic forecast orchestration, then verify the
-integrated application. The illustrated prototype is not production code.
+User reviews the implemented option 1. Review evidence is recorded in
+`docs/camping-forecast.md`. Commit/push remains subject to authorization.
+Weather warning thresholds and weather-based ranking are separate future steps.

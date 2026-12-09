@@ -25,7 +25,8 @@ push only that completed problem under the user's standing authorization.
   [stay calendar](previews/weather-option-2.png),
   [weather timeline](previews/weather-option-3.png).
 
-The user selected option 1; implementation is planned in the task document. These original previews do not
+The user selected option 1; the daily-card application implementation and its
+verification are recorded in the task document. These original previews do not
 call providers, change application behavior, or represent live weather.
 
 The PNGs are drawn UI illustrations, not browser screenshots. Browser execution

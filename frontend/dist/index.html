@@ -6,15 +6,16 @@
         
         <link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css" />
         <script defer src="/assets/vendor/leaflet/leaflet.js"></script>
+        <script defer src="/assets/camping-weather.js"></script>
         <script defer src="/assets/camping-planner.js"></script>
-        <link rel="stylesheet" href="/camping-5ca7b4baf2961282.css" integrity="sha384-2Sbl+irHO+DrNfNjvm2L9C8Uc+M+Y16nZdsAkMNq0rV3KidVLcKaTrfQ9iGS9X4n"/>
+        <link rel="stylesheet" href="/camping-1983ee40794596f1.css" integrity="sha384-7g9VBoHdBLh7enymRUj+w/gsVxuPYxpY9Qxkx5ULkFntm13FxjcBsLzvNX2WrH6F"/>
         <title>Rust Weather App</title>
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.4/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-DQvkBjpPgn7RC31MCQoOeC9TI2kdqa4+BSgNMNj8v77fdC77Kj5zpWFTJaaAoMbC" crossorigin="anonymous">
         <link rel="stylesheet" href="/style-28d2441fb5699c23.css" integrity="sha384-6ESJ9RmbPlv9OF/Gl8kG3Z48JMkTiacsGAzJFK5tm5IbSscbyw0KSi3oN7D2WDQY" type="text&#x2F;css"/>
         <link rel="stylesheet" href="/chat-8b077a2f9785fcce.css" integrity="sha384-Mhs/BiQR30qIcDwVlFxAmq8oGHFUPkNVPSFHJ7Y0ge9yp2pOun6pCpLg+gwS+etp"/>
         <link rel="stylesheet" href="/lab-489959273d8505e2.css" integrity="sha384-yUZL//vnilsudQsNr2IeS8z7apwUlLd8A0Z/4hbIO0zAPiTIMjvEyG4z8R3gc9yH"/>
         
-    <link rel="modulepreload" href="/frontend-b3aab1ffc26a1ca9.js" crossorigin="anonymous" integrity="sha384-IBcaM/7EkmHjMD/BDUwWAK1+cAxH/MApk/kWPdOpfpO9snL6JSYl3jmVyXh+2CwV"><link rel="preload" href="/frontend-b3aab1ffc26a1ca9_bg.wasm" crossorigin="anonymous" integrity="sha384-BImbFvGhS3Rui4dd7JX2aXvlsz6TGZH2aSBlI9MwI73kfaI5bX3Fnsvid+d6f3T9" as="fetch" type="application/wasm"></head>
+    <link rel="modulepreload" href="/frontend-86d1e13f4b6b70c0.js" crossorigin="anonymous" integrity="sha384-cQRlzh+zZ/GiU3fPuaFpOK1TDK81IyN6e5A3vemiQR4w3c1xawBdOVgkzLYfFYGX"><link rel="preload" href="/frontend-86d1e13f4b6b70c0_bg.wasm" crossorigin="anonymous" integrity="sha384-MitIBdtMxv8wkzc6Ho+oby0SXXCaTgB+aol1NceDMSOcAGHz5h7czqK6fb75QLtA" as="fetch" type="application/wasm"></head>
     <body>
         <div id ="root">
 
@@ -23,8 +24,8 @@
         </div>
     
 <script type="module">
-import init, * as bindings from '/frontend-b3aab1ffc26a1ca9.js';
-const wasm = await init({ module_or_path: '/frontend-b3aab1ffc26a1ca9_bg.wasm' });
+import init, * as bindings from '/frontend-86d1e13f4b6b70c0.js';
+const wasm = await init({ module_or_path: '/frontend-86d1e13f4b6b70c0_bg.wasm' });
 
 
 window.wasmBindings = bindings;

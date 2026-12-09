@@ -117,6 +117,7 @@
       if(event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom)closeDialog();
     });
     const openDialog=(name,content,opener,caption='Detalji i cene sa zvaničnog sajta')=>{
+      dialog.classList.toggle('is-weather',content.classList.contains('camping-weather-view'));
       dialogCaption.textContent=caption;dialogTitle.textContent=name;dialogBody.replaceChildren(content);dialogOpener=opener;
       previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';dialog.showModal();
     };
@@ -133,9 +134,12 @@
     const label = L.tooltip({permanent:true,direction:'center',className:'camping-distance-label'}).setLatLng(circle.getLatLng()).addTo(map);
     let cities = [], current = null, radius = 25, controller = null, sequence = 0, alive = true;
     const startup = new AbortController();
+    let weather = null;
+    const cancelForecasts = () => { weather?.cancel(); weather=null; };
 
     const setStatus = (message, error=false) => {status.textContent=message;status.classList.toggle('camping-error',error);};
     const invalidate = () => {
+      cancelForecasts();
       closeDialog();
       sequence++; controller?.abort(); controller=null;
       markers.clearLayers();results.replaceChildren();submit.disabled=!current;
@@ -180,6 +184,8 @@
       arrival.value=today;
       const next=new Date(`${today}T12:00:00Z`);next.setUTCDate(next.getUTCDate()+1);
       departure.min=next.toISOString().slice(0,10);
+      const latest=new Date(`${today}T12:00:00Z`);latest.setUTCDate(latest.getUTCDate()+366);
+      departure.max=latest.toISOString().slice(0,10);
       if(!departure.value || departure.value<departure.min)departure.value=departure.min;
       invalidate();
     };
@@ -194,6 +200,7 @@
     widgets.set(host,{map,abort:()=>{
       closeDialog();
       alive=false;startup.abort();controller?.abort();clearInterval(dateTimer);window.removeEventListener('focus',syncToday);
+      cancelForecasts();
     }});
     departure.addEventListener('input',invalidate);
     preferenceFields.addEventListener('change', invalidate);
@@ -201,6 +208,7 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault();syncToday();if(!current || !form.reportValidity())return;
       controller?.abort();controller=new AbortController();const version=++sequence;
+      cancelForecasts();
       submit.disabled=true;markers.clearLayers();results.replaceChildren();setStatus('Tražimo kampove…');
       const preferences=Object.fromEntries(amenityOptions.filter(([key])=>form.elements[`preference_${key}`].checked).map(([key])=>[key,true]));
       const request={city_id:current.id,radius_km:Number(radiusInput.value),arrival:arrival.value,departure:departure.value,preferences,tent_mode:form.elements.tent_mode.checked?'rent':'own'};
@@ -234,6 +242,10 @@
         const summary=hasCriteria?`Potvrđena poklapanja: ${counts.confirmed} · Približni predlozi: ${counts.approximate}.`:`Pronađeno mesta: ${payload.campsites.length}.`;
         setStatus(payload.campsites.length?summary:(hasCriteria?`${summary} `:'')+'Nema kampova u izabranom krugu. Povećajte radijus ili izaberite drugi grad.');
         results.append(text('h3',`Rezultati: ${payload.city.name} · ${payload.radius_km} km`));
+        if(payload.campsites.length){
+          weather=window.createCampingWeather({backend,request,campsites:payload.campsites,openDialog,closeDialog,isCurrent:()=>alive && version===sequence});
+          results.append(weather.toolbar);
+        }
         const sections=new Map();
         for(const [kind,title,description] of [
           ['confirmed',hasCriteria?'Potvrđena poklapanja':'Kampovi u izabranom krugu',hasCriteria?'Sve izabrane pogodnosti su potvrđene. Prednost ima bliži kamp.':'Izaberite pogodnosti za rangiranje prema vašim potrebama.'],
@@ -368,6 +380,7 @@
             open.addEventListener('click',()=>openDialog(name,detail,open,isEnriched?'Detalji i cene sa zvaničnog sajta':'Linkovi ka kampu'));card.append(open);
           }
           const actions=text('div','','camping-card-actions');
+          weather?.attach(camp,card);
           if(primary){
             actions.append(externalLink(primary.label,primary.url,'camping-card-website'));
           }
@@ -385,6 +398,7 @@
           }
           sections.get(recommendation?.status||'confirmed')?.append(card);
         }
+        weather?.start();
       } catch(error){
         if(alive && version===sequence && error.name!=='AbortError'){
           results.replaceChildren();markers.clearLayers();
