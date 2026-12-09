@@ -120,7 +120,7 @@ pub async fn fetch_auth0_userinfo(access_token: &str) -> Result<UserInfo, String
 
 #[derive(OpenApi)]
 #[openapi(
-    paths(get_weather_api, crate::rocket_routes::camping_route::options, crate::rocket_routes::camping_route::search),
+    paths(get_weather_api, crate::rocket_routes::camping_route::options, crate::rocket_routes::camping_route::search, crate::rocket_routes::camping_forecast::forecast),
     components(schemas(WeatherData)),
     tags(
         (name = "Petar Komatina", description = "Endpoints for fetchin data")
