@@ -75,11 +75,27 @@ fn user(_user: User) -> &'static str {
     "user"
 }
 async fn fixture_client(token: String) -> Client {
+    let pool = deadpool_redis::Config::from_url("redis://127.0.0.1:1")
+        .create_pool(Some(deadpool_redis::Runtime::Tokio1))
+        .unwrap();
     Client::tracked(
         rocket::build()
             .manage(token)
+            .manage(crate::lab::LabState::new(pool, "test-instance".into()))
             .attach(FixtureJwks)
-            .mount("/", rocket::routes![session, admin, user]),
+            .mount(
+                "/",
+                rocket::routes![
+                    session,
+                    admin,
+                    user,
+                    crate::lab::session,
+                    crate::lab::create_run,
+                    crate::lab::run_request,
+                    crate::lab::events,
+                    crate::jwt::jwt_routes::get_user_claim
+                ],
+            ),
     )
     .await
     .unwrap()
@@ -88,7 +104,7 @@ async fn fixture_client(token: String) -> Client {
 #[rocket::async_test]
 async fn guest_and_legacy_bypass_are_rejected() {
     let client = fixture_client(String::new()).await;
-    for path in ["/admin", "/user"] {
+    for path in ["/admin", "/user", "/lab/session", "/get/user/claim"] {
         assert_eq!(
             client.get(path).dispatch().await.status(),
             Status::Unauthorized
@@ -105,16 +121,53 @@ async fn guest_and_legacy_bypass_are_rejected() {
     }
 }
 #[rocket::async_test]
+async fn every_lab_operation_rejects_guests_and_non_admins() {
+    let client = fixture_client(sign(&payload(json!(["user"])))).await;
+    for expected in [Status::Unauthorized, Status::Forbidden] {
+        for path in ["/lab/session", "/lab/runs/fixture/events"] {
+            assert_eq!(client.get(path).dispatch().await.status(), expected);
+        }
+        for path in ["/lab/runs", "/lab/runs/fixture/requests/0"] {
+            assert_eq!(
+                client
+                    .post(path)
+                    .header(rocket::http::ContentType::JSON)
+                    .body("{}")
+                    .dispatch()
+                    .await
+                    .status(),
+                expected
+            );
+        }
+        client.get("/session").dispatch().await;
+    }
+}
+#[rocket::async_test]
 async fn only_exact_admin_role_in_namespaced_claim_grants_access() {
     for roles in [
         json!([]),
         json!(["user"]),
         json!(["superadmin"]),
+        json!(["non-admin"]),
         json!(["ADMIN"]),
     ] {
         let client = fixture_client(sign(&payload(roles))).await;
         client.get("/session").dispatch().await;
         assert_eq!(client.get("/user").dispatch().await.status(), Status::Ok);
+        assert_eq!(
+            client.get("/lab/session").dispatch().await.status(),
+            Status::Forbidden
+        );
+        assert_eq!(
+            client
+                .get("/get/user/claim")
+                .dispatch()
+                .await
+                .into_json::<Value>()
+                .await
+                .unwrap()["is_admin"],
+            false
+        );
         assert_eq!(
             client.get("/admin").dispatch().await.status(),
             Status::Forbidden
@@ -136,6 +189,20 @@ async fn only_exact_admin_role_in_namespaced_claim_grants_access() {
         let client = fixture_client(sign(&payload(roles))).await;
         client.get("/session").dispatch().await;
         assert_eq!(client.get("/admin").dispatch().await.status(), Status::Ok);
+        assert_eq!(
+            client.get("/lab/session").dispatch().await.status(),
+            Status::Ok
+        );
+        assert_eq!(
+            client
+                .get("/get/user/claim")
+                .dispatch()
+                .await
+                .into_json::<Value>()
+                .await
+                .unwrap()["is_admin"],
+            true
+        );
     }
 }
 #[rocket::async_test]

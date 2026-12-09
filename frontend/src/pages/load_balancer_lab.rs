@@ -103,6 +103,7 @@ impl Component for LoadBalancerLab {
                 .await
             {
                 Ok(response) if response.status() == 401 => Ok(false),
+                Ok(response) if response.status() == 403 => Err("Administrator access is required to use the lab.".to_owned()),
                 Ok(response) if response.ok() => Ok(true),
                 _ => Err("Could not verify your session. Reload to retry.".to_owned()),
             };

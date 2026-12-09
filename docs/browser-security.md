@@ -8,6 +8,28 @@ This does not make the whole application production ready.
 
 ## Configuration before restarting
 
+### Administrative tools
+
+Load Balancer Lab and API logs require the exact `admin` value in the verified
+access token's `https://rust-weather-api.com/roles` array. Missing roles and values
+such as `user`, `superadmin`, `non-admin` or `ADMIN` grant no administrative access.
+The Auth0 Action must place this claim in the access token; role changes require
+a fresh login/token.
+
+Lab authorization delegates to the existing `User` guard and `Claims::is_admin()`;
+its verified subject still owns each run. All session, run, indexed-request and
+event-stream endpoints enforce this rule. API logs retain `AdminGuard`. Guests
+receive 401 and authenticated non-admins receive 403. The claims endpoint preserves
+its original fields and adds the backend-computed `is_admin` boolean; navigation
+uses this boolean instead of treating every successful claims request as admin.
+Direct frontend URLs display an access-denied message without exposing data.
+
+Verified December 9, 2026: all seven RSA fixture/HTTP authorization tests passed,
+including both PostgreSQL-backed logs tests and denial on every Lab operation.
+The release browser suite verified hidden admin navigation for a regular user,
+403 on direct Lab access, and visible navigation/working Lab behavior for an admin.
+These tests use controlled identities, not a live Auth0 account.
+
 `WebSecurity` loads public URLs once at startup. Production is the default.
 `SECURITY_MODE` accepts only `production` or `development`.
 

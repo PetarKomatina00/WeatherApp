@@ -71,11 +71,13 @@ pub fn home() -> Html {
 
     let is_admin_logged_handle = is_admin_logged.clone();
     let backend_url_copy = backend_url.clone();
-    use_effect_with((*is_logged_in).clone(), move |_| {
+    use_effect_with(*is_logged_in, move |logged_in| {
+        let logged_in = *logged_in;
         let is_admin_logged_handle = is_admin_logged_handle.clone();
         let backend_url = backend_url_copy.clone();
         spawn_local(async move {
             let is_admin_logged_handle = is_admin_logged_handle.clone();
+            if !logged_in { is_admin_logged_handle.set(false); return; }
             let url = format!("{}/get/user/claim", backend_url);
             let response = Request::get(&url)
                 .header("Accept", "application/json")
@@ -84,8 +86,13 @@ pub fn home() -> Html {
                 .await;
 
             match response {
-                Ok(r) if r.ok() => is_admin_logged_handle.set(true),
+                Ok(r) if r.ok() => {
+                    let admin = r.json::<serde_json::Value>().await.ok()
+                        .and_then(|claims| claims["is_admin"].as_bool()).unwrap_or(false);
+                    is_admin_logged_handle.set(admin);
+                }
                 _ => {
+                    is_admin_logged_handle.set(false);
                     log!("Admin is not logged in");
                 }
             }
@@ -142,7 +149,7 @@ pub fn home() -> Html {
     //     {(*input_value).clone()}
     // }
         <nav class="navbar navbar-expand-md navbar-light bg-light px-3">
-            if *is_logged_in {
+            if *is_admin_logged {
                 <yew_router::prelude::Link<Route> to={Route::LoadBalancerLab} classes="apple-button lab-nav-link">{"Load Balancer Lab"}</yew_router::prelude::Link<Route>>
             }
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent"

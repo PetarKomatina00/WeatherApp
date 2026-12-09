@@ -1,4 +1,3 @@
-use gloo::console::log;
 use gloo_net::http::Request;
 use gloo_timers::callback::Timeout;
 use wasm_bindgen_futures::spawn_local;
@@ -25,8 +24,11 @@ pub fn admin_page() -> Html {
     let is_loading_handle = is_loading.clone();
 
     let took_to_long = use_state(|| false);
+    let access_error = use_state(|| None::<String>);
     let took_to_long_handle = took_to_long.clone();
+    let access_error_handle = access_error.clone();
     use_effect_with((), move |_| {
+        let access_error = access_error_handle.clone();
         let api_logs_handle = api_logs_handle.clone();
         let is_loading_handle = is_loading_handle.clone();
 
@@ -40,20 +42,22 @@ pub fn admin_page() -> Html {
             is_loading_handle.set(true);
             let url = format!("{}/api/logs?limit=100", backend_url);
             let response = Request::get(&url)
-                .header("Accept", "applicaton/json")
+                .header("Accept", "application/json")
+                .credentials(web_sys::RequestCredentials::Include)
                 .send()
                 .await;
 
             match response {
                 Ok(r) if r.ok() => {
-                    let api_logs: Vec<ApiLogs> =
-                        r.json().await.expect("Cannot convert JSON to Apilogs");
-                    api_logs_handle.set(api_logs);
-                    log!("Everything is set");
-                    is_loading_handle.set(false);
+                    match r.json::<Vec<ApiLogs>>().await {
+                        Ok(logs) => api_logs_handle.set(logs),
+                        Err(_) => access_error.set(Some("API logs are temporarily unavailable.".into())),
+                    }
                 }
-                _ => {}
+                Ok(r) if matches!(r.status(), 401 | 403) => access_error.set(Some("Administrator access is required to view API logs.".into())),
+                _ => access_error.set(Some("API logs are temporarily unavailable.".into())),
             }
+            is_loading_handle.set(false);
         });
         || drop(timeout)
     });
@@ -64,7 +68,9 @@ pub fn admin_page() -> Html {
     //Fetch the data
     html! {
         <>
-        if *is_loading{
+        if let Some(error) = &*access_error {
+            <div class="empty-state" role="alert"><p>{error}</p><button class="apple-button" onclick={move_to_home.clone()}>{"Back to home"}</button></div>
+        } else if *is_loading{
             if *took_to_long{
                 <div class="empty-state">
                     <strong>{ "No results yet." }</strong>

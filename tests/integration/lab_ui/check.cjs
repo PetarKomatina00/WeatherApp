@@ -6,7 +6,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(process.argv[2] || 'frontend/dist');
-let authorized = false, broken = false, run, events = [], streams = [], requests = 0;
+let authorized = false, administrator = false, broken = false, run, events = [], streams = [], requests = 0;
 let chatPayload, chatFails = false;
 let logoutCalls=0, logoutFails=true;
 let creates = 0, warm = false, leaders = new Map(), sameLeader = false, failures = false;
@@ -20,7 +20,7 @@ const server = http.createServer((req,res)=>{
   const url = new URL(req.url,'http://localhost');
   if(url.pathname==='/config.json') return json(res,200,{backend_url:'/backend'});
   if(url.pathname==='/backend/whoami') return json(res,200,{name:'Test user',sub:'test',email:'test@example.invalid',family_name:'User',given_name:'Test',email_verified:true});
-  if(url.pathname==='/backend/get/user/claim') return json(res,403,{});
+  if(url.pathname==='/backend/get/user/claim') return json(res,200,{is_admin:administrator});
   if(url.pathname==='/backend/auth0/logout') {
     assert.equal(req.method,'POST','Logout must never mutate session through GET');
     assert.equal(req.headers['x-weather-request'],'1');
@@ -35,7 +35,7 @@ const server = http.createServer((req,res)=>{
       setTimeout(()=>chatFails?json(res,503,{error:'Unavailable'}):json(res,200,{answer:'**Clear skies** with a light breeze.'}),300);
     });return;
   }
-  if(url.pathname==='/backend/lab/session') return json(res,authorized?200:401,{});
+  if(url.pathname==='/backend/lab/session') return json(res,authorized?(administrator?200:403):401,{});
   if(url.pathname.startsWith('/backend/lab/') && !authorized) return json(res,401,{});
   if(url.pathname==='/backend/lab/runs' && req.method==='POST') {
     assert.equal(req.headers['x-lab-request'],'1');
@@ -91,7 +91,16 @@ const server = http.createServer((req,res)=>{
     assert.equal(creates,0);
     authorized=true;
     await page.goto(origin+'/');
+    await page.getByRole('button',{name:'Open Claude chat',exact:true}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Load Balancer Lab',exact:true}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'View API Logs',exact:true}).count(),0);
+    await page.goto(origin+'/lab');
+    await page.getByText('Administrator access is required to use the lab.',{exact:true}).waitFor();
+    assert.equal(creates,0);
+    administrator=true;
+    await page.goto(origin+'/');
     await page.getByRole('link',{name:'Load Balancer Lab',exact:true}).waitFor();
+    await page.getByRole('button',{name:'View API Logs',exact:true}).waitFor();
     assert.equal(await page.locator('a[href="/lab"]').count(),1,'Exactly one Lab navigation link');
     assert.equal(await page.getByRole('heading',{name:'Plan a car route',exact:true}).count(),0,'Retired route planner must not appear');
     assert.equal(await page.locator('[id^=route-coordinate-]').count(),0,'Origin/destination inputs must be removed');

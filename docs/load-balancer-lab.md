@@ -11,6 +11,12 @@ are separate future work.
 
 ## Behavior
 
+The Lab is admin-only. Its routes delegate to the shared `User` guard and require
+the exact `admin` role in `https://rust-weather-api.com/roles`. Ordinary users
+cannot access sessions, create runs, trigger indexed requests or read events.
+Navigation is shown only for the backend-computed `is_admin` result. See
+[administrative authorization](browser-security.md#administrative-tools).
+
 The final successful results are **Cold cache** and **Cache hit**. A successful
 request that started the provider is Cold cache; other successful requests,
 including followers that waited for publication, are Cache hit. Cold cache is
