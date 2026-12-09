@@ -84,13 +84,19 @@ mod tests {
         let client = Client::tracked(
             rocket::custom(config)
                 .attach(DbConnection::fairing())
+                .attach(camping_route::test_auth::Identity)
                 .mount(
                     "/backend",
-                    rocket::routes![camping_route::options, camping_route::search],
+                    rocket::routes![
+                        camping_route::options,
+                        camping_route::search,
+                        camping_route::test_auth::session
+                    ],
                 ),
         )
         .await
         .unwrap();
+        client.get("/backend/test-camping-session").dispatch().await;
         for invalid in [
             "{",
             r#"{"city_id":"beograd","radius_km":50,"arrival":"2026-12-08","departure":"2026-12-09","preferences":{"has_wifi":"preferred"}}"#,

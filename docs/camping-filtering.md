@@ -6,6 +6,11 @@ availability, equipment stock or current prices. Contact the campsite to confirm
 
 ## Search rules
 
+Searching requires the existing verified `User` guard. Anonymous or unverified
+requests receive JSON HTTP 401 before a catalog connection is acquired. The
+frontend opens the existing Auth0 login modal and displays no campsite results.
+The city catalog and form remain public; authenticated filtering rules are unchanged.
+
 Each of the eight catalog amenities is a compact checkbox: toilets, showers,
 parking, electricity, Wi-Fi, refrigerator, drinking water and pets. A checked
 amenity is requested and must be confirmed for a full match. Unchecked means

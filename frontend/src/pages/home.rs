@@ -25,6 +25,17 @@ pub fn home() -> Html {
     let input_value = use_state(|| String::new());
     let weather_data: UseStateHandle<Option<WeatherData>> = use_state(|| None::<WeatherData>);
     let is_login_modal_open = use_state(|| false);
+    {
+        let is_login_modal_open = is_login_modal_open.clone();
+        use_effect_with((), move |_| {
+            let listener = gloo::events::EventListener::new(
+                &gloo::utils::window(),
+                "camping-login-required",
+                move |_| is_login_modal_open.set(true),
+            );
+            move || drop(listener)
+        });
+    }
     let user_profile: UseStateHandle<Option<Profile>> = use_state(|| None::<Profile>);
     let is_logged_in = use_state(|| false);
 

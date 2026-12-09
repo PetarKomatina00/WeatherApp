@@ -209,6 +209,11 @@
           method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
           body:JSON.stringify(request),signal:controller.signal
         });
+        if(!alive || version!==sequence)return;
+        if(response.status===401){
+          closeDialog();setStatus('Prijavite se da biste pronašli kampove.');
+          window.dispatchEvent(new Event('camping-login-required'));return;
+        }
         const unavailable='Pretraga kampova trenutno nije dostupna. Pokušajte ponovo za nekoliko trenutaka.';
         const invalid='Izabrani podaci nisu prihvaćeni. Osvežite stranicu i pokušajte ponovo.';
         const safeMessages=new Set([

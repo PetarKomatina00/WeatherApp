@@ -212,7 +212,7 @@ impl Fairing for SecurityHeaders {
         if path.starts_with("/backend/auth0/")
             || matches!(
                 path,
-                "/backend/whoami" | "/backend/get/user/claim" | "/backend/api/logs"
+                "/backend/whoami" | "/backend/get/user/claim" | "/backend/api/logs" | "/backend/camping/search"
             )
         {
             response.set_raw_header("Cache-Control", "private, no-store");

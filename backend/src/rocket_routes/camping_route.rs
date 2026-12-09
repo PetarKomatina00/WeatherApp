@@ -9,6 +9,27 @@ use rocket::{http::Status, response::status::Custom, serde::json::Json};
 use shared::camping::*;
 
 type Failure = Custom<Json<serde_json::Value>>;
+/// Verify the existing User guard before acquiring a catalog connection.
+pub struct SearchAccess(DbConnection);
+#[rocket::async_trait]
+impl<'r> rocket::request::FromRequest<'r> for SearchAccess {
+    type Error = Status;
+    async fn from_request(
+        request: &'r rocket::Request<'_>,
+    ) -> rocket::request::Outcome<Self, Status> {
+        use rocket::request::Outcome;
+        if !matches!(
+            request.guard::<crate::jwt::jwt_guards::User>().await,
+            Outcome::Success(_)
+        ) {
+            return Outcome::Error((Status::Unauthorized, Status::Unauthorized));
+        }
+        match request.guard::<DbConnection>().await {
+            Outcome::Success(db) => Outcome::Success(Self(db)),
+            _ => Outcome::Error((Status::ServiceUnavailable, Status::ServiceUnavailable)),
+        }
+    }
+}
 const AMENITIES: [(&str, &str); 8] = [
     ("has_toilet", "Toalet"),
     ("has_shower", "Tuš"),
@@ -701,12 +722,22 @@ pub async fn options(db: DbConnection) -> Result<Json<CampingSearchOptions>, Fai
         cities: cities(),
     }))
 }
-#[utoipa::path(post,path="/camping/search",request_body=CampsiteSearchRequest,responses((status=200,body=CampsiteSearchResponse),(status=400,description="Invalid search")))]
+#[utoipa::path(post,path="/camping/search",request_body=CampsiteSearchRequest,responses((status=200,body=CampsiteSearchResponse),(status=400,description="Invalid search"),(status=401,description="Login required")))]
 #[post("/camping/search", format = "json", data = "<input>")]
 pub async fn search(
-    db: DbConnection,
+    access: Result<SearchAccess, Status>,
     input: Result<Json<CampsiteSearchRequest>, rocket::serde::json::Error<'_>>,
 ) -> Result<Json<CampsiteSearchResponse>, Failure> {
+    let SearchAccess(db) = access.map_err(|status| {
+        failure(
+            status,
+            if status == Status::Unauthorized {
+                "Prijavite se da biste pronašli kampove."
+            } else {
+                "Pretraga trenutno nije dostupna."
+            },
+        )
+    })?;
     let input = input.map_err(|_| {
         failure(
             Status::BadRequest,
@@ -738,8 +769,57 @@ pub async fn search(
     .await
 }
 #[cfg(test)]
+pub(crate) mod test_auth {
+    use rocket::fairing::{Fairing, Info, Kind};
+    pub struct Identity;
+    #[rocket::async_trait]
+    impl Fairing for Identity {
+        fn info(&self) -> Info {
+            Info {
+                name: "Test-only camping identity",
+                kind: Kind::Request,
+            }
+        }
+        async fn on_request(&self, request: &mut rocket::Request<'_>, _: &mut rocket::Data<'_>) {
+            request.local_cache(|| {
+                let mut claims = crate::models::Claims::default();
+                claims.sub = "camping-search-test".into();
+                crate::jwt::jwt_guards::VerifiedUser(Ok(claims))
+            });
+        }
+    }
+    #[rocket::get("/test-camping-session")]
+    pub fn session(cookies: &rocket::http::CookieJar<'_>) {
+        cookies.add_private(rocket::http::Cookie::new("access_token", "test-only"));
+    }
+}
+#[cfg(test)]
 mod tests {
     use super::*;
+    #[rocket::async_test]
+    async fn search_requires_login_before_accessing_the_database() {
+        use rocket::{
+            http::{ContentType, Cookie},
+            local::asynchronous::Client,
+        };
+        let client = Client::tracked(rocket::build().mount("/backend", routes![search]))
+            .await
+            .unwrap();
+        for body in ["{}", "not-json"] {
+            let result = client
+                .post("/backend/camping/search")
+                .header(ContentType::JSON)
+                .cookie(Cookie::new("access_token", "unverified"))
+                .body(body)
+                .dispatch()
+                .await;
+            assert_eq!(result.status(), Status::Unauthorized);
+            assert_eq!(
+                result.into_json::<serde_json::Value>().await.unwrap()["error"],
+                "Prijavite se da biste pronašli kampove."
+            );
+        }
+    }
     fn request() -> CampsiteSearchRequest {
         CampsiteSearchRequest {
             city_id: "beograd".into(),
@@ -1242,10 +1322,12 @@ mod tests {
         let client = Client::tracked(
             rocket::custom(figment)
                 .attach(DbConnection::fairing())
-                .mount("/backend", routes![options, search]),
+                .attach(test_auth::Identity)
+                .mount("/backend", routes![options, search, test_auth::session]),
         )
         .await
         .unwrap();
+        client.get("/backend/test-camping-session").dispatch().await;
         let response = client.get("/backend/camping/options").dispatch().await;
         assert_eq!(response.status(), Status::Ok);
         let options: CampingSearchOptions = response.into_json().await.unwrap();

@@ -37,6 +37,7 @@ const server=http.createServer((req,res)=>{
  if(url.pathname==='/backend/camping/search'){
   searches++;let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
    lastRequest=JSON.parse(body);
+   if(mode==='unauthorized')return json(401,{error:'Prijavite se da biste pronašli kampove.'});
    if(mode==='error')return json(503,{error:'SQLSTATE secret internal error'});
    if(mode==='html-error'){res.writeHead(502,{'Content-Type':'text/html'});return res.end('<html>Internal Server Error</html>');}
    if(mode==='html-invalid'){res.writeHead(400,{'Content-Type':'text/html'});return res.end('<html>Invalid legacy request</html>');}
@@ -98,6 +99,18 @@ const server=http.createServer((req,res)=>{
   await page.locator('[name=city]').selectOption('novi-sad');
   await page.locator('[name=departure]').fill('2026-12-12');
   assert.equal(searches,0);
+  await page.evaluate(()=>{window.searchLoginEvents=0;window.addEventListener('camping-login-required',()=>window.searchLoginEvents++);});
+  mode='unauthorized';
+  await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
+  await page.getByText('Prijavite se da biste pronašli kampove.',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.searchLoginEvents),1);
+  assert.equal(await page.locator('.camping-result').count(),0);
+  assert.equal(await page.getByRole('button',{name:'Pronađi kampove',exact:true}).isEnabled(),true);
+  if(built){
+   await page.getByRole('heading',{name:'Log in with Auth0 to use the App'}).waitFor();
+   await page.locator('.modal-window .close-button').click();
+  }
+  mode='ok';searches=0;
   await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
   await page.getByRole('heading',{name:'Kamp bez naziva'}).waitFor();
   const site=page.getByRole('link',{name:'Otvori sajt ↗',exact:true});
