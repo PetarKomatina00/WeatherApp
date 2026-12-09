@@ -70,6 +70,7 @@ async fn main() -> Result<(), rocket::Error> {
         .attach(cors)
         .attach(lab::LabHeaders)
         .manage(lab::state_from_env())
+        .manage(rocket_routes::camping_forecast::ForecastResources::from_pool(redis_utility::utility::REDIS_POOL.clone()))
         .attach(OAuth2::<auth0_routes::auth0::Auth0>::fairing("auth0"))
         .attach(DbConnection::fairing())
         .attach(api_logs_repository::ApiLogger)

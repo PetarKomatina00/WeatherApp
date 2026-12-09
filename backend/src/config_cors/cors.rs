@@ -31,7 +31,9 @@ pub fn cors(
             "X-Lab-Request",
             "X-Weather-Request",
         ]),
-        expose_headers: ["X-Backend-Instance".to_owned()].into_iter().collect(),
+        expose_headers: ["X-Backend-Instance".to_owned(), "Retry-After".to_owned()]
+            .into_iter()
+            .collect(),
         allow_credentials: true,
         ..Default::default()
     }

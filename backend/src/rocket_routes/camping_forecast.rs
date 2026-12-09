@@ -1,4 +1,6 @@
 //! Authenticated, coordinate-bound five-day forecasts; no camping warning thresholds.
+use super::forecast_control::ControlError;
+pub use super::forecast_control::ForecastResources;
 use crate::{jwt::jwt_guards::User, web_security::BrowserWrite, DbConnection};
 use chrono::{DateTime, Days, Duration, NaiveDate, Utc};
 use chrono_tz::Europe::Belgrade;
@@ -6,17 +8,50 @@ use diesel::{
     prelude::*,
     sql_types::{Double, Text},
 };
-use rocket::{http::Status, response::status::Custom, serde::json::Json};
+use rocket::{
+    http::Status,
+    response::{Responder, Response},
+    serde::json::Json,
+};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Duration as StdDuration};
 use uuid::Uuid;
 
-pub type Failure = Custom<Json<serde_json::Value>>;
-
-fn failure(status: Status, message: &str) -> Failure {
-    Custom(status, Json(serde_json::json!({"error": message})))
+pub struct Failure {
+    status: Status,
+    body: serde_json::Value,
+    retry_after: Option<u64>,
 }
-
+impl<'r> Responder<'r, 'static> for Failure {
+    fn respond_to(self, request: &'r rocket::Request<'_>) -> rocket::response::Result<'static> {
+        let mut response = Response::build_from(Json(self.body).respond_to(request)?);
+        response.status(self.status);
+        if let Some(seconds) = self.retry_after {
+            response.raw_header("Retry-After", seconds.to_string());
+        }
+        response.ok()
+    }
+}
+fn failure(status: Status, message: &str) -> Failure {
+    Failure {
+        status,
+        body: serde_json::json!({"error":message}),
+        retry_after: None,
+    }
+}
+fn control_failure(error: ControlError) -> Failure {
+    match error {
+        ControlError::Unavailable => failure(
+            Status::ServiceUnavailable,
+            "Prognoza trenutno nije dostupna. Pokušajte ponovo kasnije.",
+        ),
+        ControlError::RateLimited(seconds) => Failure {
+            status: Status::TooManyRequests,
+            body: serde_json::json!({"error":"Trenutno se pribavlja veliki broj prognoza. Pokušajte ponovo malo kasnije.","retry_after_secs":seconds}),
+            retry_after: Some(seconds),
+        },
+    }
+}
 #[derive(Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ForecastRequest {
@@ -284,10 +319,13 @@ async fn fetch(
     normalize(serde_json::from_slice(&bytes).map_err(|_| ())?, now)
 }
 
-async fn cached_snapshot(db: &DbConnection, campsite: Uuid) -> Result<Option<Snapshot>, ()> {
+async fn cached_snapshot(
+    db: &DbConnection,
+    campsite: Uuid,
+) -> Result<Option<Snapshot>, ControlError> {
     let id = campsite.to_string();
     let cached = db.run(move |conn| diesel::sql_query("SELECT document::text FROM campsite_forecast_snapshots WHERE campsite_id = $1::uuid AND fetched_at > now() - interval '15 minutes' ORDER BY fetched_at DESC LIMIT 1")
-        .bind::<Text,_>(id).get_result::<Cached>(conn).optional()).await.map_err(|_| ())?;
+        .bind::<Text,_>(id).get_result::<Cached>(conn).optional()).await.map_err(|_| ControlError::Unavailable)?;
     let now = Utc::now();
     Ok(cached
         .and_then(|v| serde_json::from_str::<Snapshot>(&v.document).ok())
@@ -299,7 +337,7 @@ async fn cached_snapshot(db: &DbConnection, campsite: Uuid) -> Result<Option<Sna
 }
 
 /// Resolve authentication and browser origin before acquiring a database connection.
-pub struct ForecastAccess(DbConnection);
+pub struct ForecastAccess(DbConnection, Option<ForecastResources>);
 #[rocket::async_trait]
 impl<'r> rocket::request::FromRequest<'r> for ForecastAccess {
     type Error = Status;
@@ -314,7 +352,10 @@ impl<'r> rocket::request::FromRequest<'r> for ForecastAccess {
             return Outcome::Error((Status::Forbidden, Status::Forbidden));
         }
         match request.guard::<DbConnection>().await {
-            Outcome::Success(db) => Outcome::Success(Self(db)),
+            Outcome::Success(db) => Outcome::Success(Self(
+                db,
+                request.rocket().state::<ForecastResources>().cloned(),
+            )),
             _ => Outcome::Error((Status::ServiceUnavailable, Status::ServiceUnavailable)),
         }
     }
@@ -323,7 +364,7 @@ impl<'r> rocket::request::FromRequest<'r> for ForecastAccess {
 #[utoipa::path(post, path = "/backend/camping/forecast", request_body = ForecastRequest,
     responses((status = 200, body = ForecastResponse), (status = 400, description = "Invalid dates or JSON"),
         (status = 401, description = "Login required"), (status = 403, description = "Untrusted browser request"),
-        (status = 404, description = "Campsite not found"), (status = 503, description = "Forecast temporarily unavailable")),
+        (status = 404, description = "Campsite not found"), (status = 429, description = "Forecast provider budget exhausted; Retry-After seconds"), (status = 503, description = "Forecast temporarily unavailable")),
     tag = "Camping")]
 #[post("/camping/forecast", format = "json", data = "<input>")]
 pub async fn forecast(
@@ -331,7 +372,7 @@ pub async fn forecast(
     input: Result<Json<ForecastRequest>, rocket::serde::json::Error<'_>>,
 ) -> Result<Json<ForecastResponse>, Failure> {
     // Handle failures here so the browser receives JSON instead of Rocket's HTML errors.
-    let ForecastAccess(db) = access.map_err(|status| {
+    let ForecastAccess(db, resources) = access.map_err(|status| {
         failure(
             status,
             match status.code {
@@ -367,12 +408,10 @@ pub async fn forecast(
             )
         })?
         .ok_or_else(|| failure(Status::NotFound, "Izabrani kamp nije pronađen."))?;
-    if let Some(snapshot) = cached_snapshot(&db, input.campsite_id).await.map_err(|_| {
-        failure(
-            Status::ServiceUnavailable,
-            "Prognoza trenutno nije dostupna. Pokušajte ponovo kasnije.",
-        )
-    })? {
+    if let Some(snapshot) = cached_snapshot(&db, input.campsite_id)
+        .await
+        .map_err(control_failure)?
+    {
         return Ok(Json(response(&input, snapshot, Utc::now())));
     }
     let key = std::env::var("WEATHER_API_KEY")
@@ -386,26 +425,23 @@ pub async fn forecast(
         })?;
     let url = std::env::var("CAMPING_FORECAST_API_URL")
         .unwrap_or_else(|_| "https://api.openweathermap.org/data/2.5/forecast".into());
-    let snapshot = fetch(&url, &key, &location, Utc::now())
-        .await
-        .map_err(|_| {
-            failure(
-                Status::ServiceUnavailable,
-                "Prognoza trenutno nije dostupna. Pokušajte ponovo kasnije.",
-            )
-        })?;
-    let document = serde_json::to_string(&snapshot).map_err(|_| {
-        failure(
-            Status::ServiceUnavailable,
-            "Prognoza trenutno nije dostupna. Pokušajte ponovo kasnije.",
-        )
-    })?;
-    let fetched_at = snapshot.fetched_at.to_rfc3339();
-    let id = input.campsite_id.to_string();
-    db.run(move |conn| diesel::sql_query("INSERT INTO campsite_forecast_snapshots(campsite_id,fetched_at,provider,document) VALUES ($1::uuid,$2::timestamptz,'OpenWeather',$3::jsonb)")
-        .bind::<Text,_>(id).bind::<Text,_>(fetched_at).bind::<Text,_>(document).execute(conn)).await
-        .map_err(|_| failure(Status::ServiceUnavailable,
-            "Prognoza trenutno nije dostupna. Pokušajte ponovo kasnije."))?;
+    let coordinator = resources
+        .ok_or_else(|| control_failure(ControlError::Unavailable))?
+        .coordinator(&key)
+        .map_err(control_failure)?;
+    let snapshot = coordinator.get_or_fetch(input.campsite_id,
+        || cached_snapshot(&db, input.campsite_id),
+        || async {
+            let snapshot = fetch(&url, &key, &location, Utc::now()).await
+                .map_err(|_| ControlError::Unavailable)?;
+            let document = serde_json::to_string(&snapshot).map_err(|_| ControlError::Unavailable)?;
+            let fetched_at = snapshot.fetched_at.to_rfc3339();
+            let id = input.campsite_id.to_string();
+            db.run(move |conn| diesel::sql_query("INSERT INTO campsite_forecast_snapshots(campsite_id,fetched_at,provider,document) VALUES ($1::uuid,$2::timestamptz,'OpenWeather',$3::jsonb)")
+                .bind::<Text,_>(id).bind::<Text,_>(fetched_at).bind::<Text,_>(document).execute(conn)).await
+                .map_err(|_| ControlError::Unavailable)?;
+            Ok(snapshot)
+        }).await.map_err(control_failure)?;
     Ok(Json(response(&input, snapshot, Utc::now())))
 }
 
@@ -595,9 +631,52 @@ mod tests {
         cookies.add_private(rocket::http::Cookie::new("access_token", "test-only"));
     }
 
+    #[rocket::get("/rate-limit-fixture")]
+    fn rate_limit_fixture() -> Result<Json<serde_json::Value>, Failure> {
+        Err(control_failure(ControlError::RateLimited(12)))
+    }
+
+    #[rocket::async_test]
+    async fn budget_exhaustion_has_json_and_retry_after_header() {
+        let security = crate::web_security::WebSecurity::new(
+            false,
+            "http://localhost:8001",
+            "http://localhost:8000",
+            "example.auth0.com",
+            "client",
+            "audience",
+            &[],
+        )
+        .unwrap();
+        let cors = crate::config_cors::cors::cors(&security).unwrap();
+        let client = Client::tracked(
+            rocket::build()
+                .attach(cors)
+                .mount("/", routes![rate_limit_fixture]),
+        )
+        .await
+        .unwrap();
+        let received = client
+            .get("/rate-limit-fixture")
+            .header(rocket::http::Header::new("Origin", "http://localhost:8001"))
+            .dispatch()
+            .await;
+        assert_eq!(received.status(), Status::TooManyRequests);
+        assert_eq!(received.headers().get_one("Retry-After"), Some("12"));
+        assert!(received
+            .headers()
+            .get_one("Access-Control-Expose-Headers")
+            .unwrap()
+            .split(',')
+            .any(|header| header.trim().eq_ignore_ascii_case("Retry-After")));
+        let body = received.into_json::<serde_json::Value>().await.unwrap();
+        assert_eq!(body["retry_after_secs"], 12);
+        assert!(body["error"].as_str().unwrap().contains("Pokušajte"));
+    }
+
     /// Uses a test-only verified-user cache; never modifies production authentication.
     #[rocket::async_test]
-    #[ignore = "Requires TEST_FORECAST_DATABASE_URL (migrated)"]
+    #[ignore = "Requires TEST_FORECAST_DATABASE_URL (migrated) and TEST_FORECAST_REDIS_URL"]
     async fn database_snapshot_reaches_authenticated_stay_response() {
         use rocket::{
             fairing::{Fairing, Info, Kind},
@@ -677,6 +756,12 @@ mod tests {
             "CAMPING_FORECAST_API_URL",
             format!("http://{address}/forecast"),
         );
+        let redis_url =
+            std::env::var("TEST_FORECAST_REDIS_URL").expect("Set isolated forecast Redis URL");
+        let pool = deadpool_redis::Config::from_url(redis_url)
+            .create_pool(Some(deadpool_redis::Runtime::Tokio1))
+            .unwrap();
+        let resources = ForecastResources::from_pool(pool);
         let config = rocket::Config::figment().merge((
             "databases",
             json!({"postgres":{"url":database_url,"pool_size":2}}),
@@ -693,6 +778,7 @@ mod tests {
         .unwrap();
         let client = Client::tracked(
             rocket::custom(config)
+                .manage(resources)
                 .manage(security)
                 .attach(DbConnection::fairing())
                 .attach(TestIdentity)

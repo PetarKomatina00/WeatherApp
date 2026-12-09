@@ -1,24 +1,148 @@
-# Campsite forecast API
+# Campsite forecast: phase 4, steps 1 and 2
 
-Authenticated POST `/backend/camping/forecast` accepts `campsite_id`, `arrival`
-and exclusive `departure`. The existing User guard and trusted browser Origin
-are required before database/provider access. Supply `X-Weather-Request: 1`.
+An authenticated user can retrieve the OpenWeather **5 day / 3 hour** forecast
+for a campsite already stored in PostgreSQL. This endpoint does not use One Call,
+make booking availability claims, or calculate warning thresholds.
 
-Arrival is today in Europe/Belgrade, departure is later and at most 366 days away.
-Coordinates come from PostgreSQL. The server-side WEATHER_API_KEY accesses the
-OpenWeather five-day/three-hour product, without One Call. Optional
-CAMPING_FORECAST_API_URL overrides the forecast base URL for tests.
+## User interface
 
-Apply the campsite_forecast_snapshots migration through the existing local or
-Compose migration runner. Retrieved snapshots preserve timestamps, temperature,
-weather IDs, rain/snow amounts, precipitation probability, wind and thunderstorm
-presence. Fresh snapshots are reused for 15 minutes.
+The automatic daily-card presentation is delivered separately from this API.
 
-Responses mark requested stay dates available, partial or unavailable using actual
-forecast timestamps and Serbian timezone/DST. Five rolling days may intersect six
-calendar dates. Missing future weather remains unknown. No warning thresholds,
-booking availability or weather-based ranking is inferred.
+Provider references: [five-day forecast](https://openweathermap.org/api/forecast5)
+and [weather condition codes](https://openweathermap.org/api/weather-conditions).
 
-Run `cargo test -p backend camping_forecast`. The ignored HTTP/PostgreSQL test
-requires TEST_FORECAST_DATABASE_URL and uses a controlled HTTP provider.
-The frontend presentation is delivered separately.
+## Configuration and migration
+
+- `WEATHER_API_KEY`: existing server-side OpenWeather key with access to the
+  `/data/2.5/forecast` product. Never put this key in browser code.
+- Optional `CAMPING_FORECAST_API_URL`: defaults to
+  `https://api.openweathermap.org/data/2.5/forecast`. It is separate from the
+  existing current-weather URL. HTTPS is required except for loopback test servers;
+  credentials, query strings and fragments in this base URL are rejected.
+- Apply `backend/migrations/2026-12-09-120000_campsite_forecasts` using the existing
+  migration workflow (`diesel migration run` from `backend`, with the correct
+  `DATABASE_URL`). Existing local and Compose migration runners apply pending
+  migrations when their setup/import commands run.
+
+An absent API key produces a friendly "not configured" response. Network,
+provider authorization/quota failures and malformed provider responses produce a
+friendly temporary-unavailability response. Provider URLs, keys, response bodies
+and raw errors are never returned or logged by this module.
+
+## API
+
+`POST /backend/camping/forecast`, JSON:
+
+```json
+{"campsite_id":"<catalog UUID>","arrival":"2026-12-09","departure":"2026-12-19"}
+```
+
+Send the existing private authentication cookie, `X-Weather-Request: 1`, and a
+trusted browser Origin. Authentication and origin checks happen before acquiring
+a database connection or contacting the provider. Anonymous requests receive
+JSON HTTP 401; invalid browser writes receive JSON HTTP 403.
+
+Arrival must be today in `Europe/Belgrade`. Departure is exclusive and must be
+later than arrival, at most 366 days later. Coordinates come from the catalog,
+never from client-supplied latitude/longitude.
+
+The response contains `campsite_id`, `fetched_at`, `source: "OpenWeather"`, and
+one `days` entry for each requested stay date. Each entry has `date`, `status`
+(`available`, `partial`, `unavailable`) and `slots`. Slots preserve UTC timestamps,
+Celsius temperature, provider weather IDs and description, three-hour rain/snow
+amounts, precipitation probability, wind/gust speed in m/s and whether any weather
+ID is in the thunderstorm group 200–299. A missing rain/snow object means zero
+for that interval, according to this provider's response format.
+
+Actual forecast timestamps determine coverage. A rolling 120-hour forecast can
+intersect **six calendar dates**, with partial first and last dates; it must not be
+presented as five complete calendar dates. Local grouping uses IANA timezone
+rules, including daylight saving time. A day is fully available only when eight
+continuous three-hour slots span the local day; boundary, missing-interval and
+DST-transition days are conservatively partial. Days with no remaining forecast
+slots are unavailable, not sunny or dry.
+
+## Persistence and resource bounds
+
+`campsite_forecast_snapshots` stores complete normalized snapshots, their campsite,
+provider and retrieval timestamp. Responses intersect a snapshot with the requested
+stay, dropping expired slots. PostgreSQL snapshots younger than 15 minutes are
+reused before any Redis coordination or provider-budget admission. Authentication
+and browser-origin checks run before database or Redis access.
+
+On a cache miss, replicas coordinate using the existing Redis pool. A campsite
+lease lasts 45 seconds and has a unique acquisition token. Followers wait at most
+15 seconds, polling the durable snapshot approximately every 250 ms without holding
+Redis connections while sleeping. Rocket retains the request database pool slot
+during this bounded wait, so follower bursts can still cause database pool pressure. The owner rechecks the snapshot after acquiring
+the lease, reserves provider budget, fetches and persists before releasing. Work
+is bounded to 20 seconds, and each Redis acquisition/command is bounded to one
+second. Release uses atomic token comparison, so an expired owner cannot delete
+its replacement's lease; cancellation/crashes recover by lease expiry. A Redis
+failure returns friendly JSON 503 on a cache miss, without calling OpenWeather;
+a fresh PostgreSQL snapshot remains usable.
+
+`CAMPING_FORECAST_CALLS_PER_MINUTE` configures a forecast-only rolling 60-second
+budget (default **30**, allowed **1–60**). Admission uses Redis server time and an
+atomic sliding-window script shared across replicas and campsite locations. Only
+cache-miss provider attempts spend budget; failures conservatively consume their
+admission too. Exhaustion returns JSON **429**, `Retry-After` seconds and
+`retry_after_secs`, with no provider call. There is no automatic server retry.
+Malformed configuration fails closed rather than silently lifting the limit.
+
+The budget namespace hashes the server API key; raw credentials are not stored
+in Redis keys or logged. When multiple keys belong to one provider account, set
+the same nonsecret `CAMPING_FORECAST_ACCOUNT_ID` on every replica/key to share
+one hashed budget namespace. All replicas must use matching limits, Redis and
+PostgreSQL. **The existing city-weather endpoint does not use this forecast
+budget**; leave account capacity for that endpoint and other consumers. This
+budget is not a guarantee against the provider's account-wide limit.
+
+Provider requests have 4-second connect/12-second overall timeouts, redirects
+disabled, a 512 KB body limit and a maximum accepted rolling horizon of five days.
+Unavailable data is never invented to fill the rest of a stay. Snapshot retention
+cleanup and meteorological warning thresholds remain separate work.
+
+## Verification
+
+```sh
+cargo test -p backend camping_forecast
+cargo test -p backend forecast_control
+TEST_FORECAST_REDIS_URL='<isolated Redis>' cargo test -p backend forecast_control -- --ignored
+TEST_FORECAST_REDIS_URL='<isolated Redis>' TEST_FORECAST_DATABASE_URL='<migrated test database>' cargo test -p backend database_snapshot_reaches_authenticated_stay_response -- --ignored
+```
+
+Backend orchestration verification: `cargo test -p backend forecast` passed
+10 tests, with 5 integration tests explicitly ignored in that run. The four
+Redis integration tests were then run against a disposable local Redis and
+passed: 18 simultaneous requests through three independent pools made one
+provider call; 24 distinct camps with a shared budget of five admitted exactly
+five calls and rejected nineteen; cached results bypassed an exhausted budget;
+and stale-owner release plus failed-work cleanup preserved lease ownership.
+The ignored HTTP/PostgreSQL snapshot test also passed separately against the
+local migrated database and disposable Redis. It creates and deletes its own
+campsite fixture; no live OpenWeather request is used by these tests.
+
+The ignored integration test creates a temporary campsite, exercises the
+authenticated endpoint with a test-only verified-identity fairing and local HTTP
+provider, verifies the saved rain/thunderstorm snapshot, and repeats the request
+after the mock server has closed to verify reuse. It restores environment values
+and removes the fixture afterward, including on assertion failure. Use a disposable migrated test database; production
+JWT verification is not bypassed by application code. Unit tests cover Serbian
+calendar boundaries/DST, ten-day coverage, rain/thunderstorm preservation,
+malformed provider data, anonymous JSON errors and an HTTP mock provider.
+
+Verified on December 9, 2026: seven forecast tests passed (including HTTP mock
+and anonymous JSON/header checks); the separate authenticated HTTP-to-PostgreSQL
+integration test passed against the migrated local Docker database. Temporary
+fixtures were removed and the catalog remained at 124 campsites. Existing Rust
+warnings outside this module remain.
+
+The release frontend build and Chromium suite also passed, including the existing
+login modal, a ten-day fixture with five covered and five unavailable dates,
+rain/thunderstorm details, safe HTML error handling and a 320px mobile dialog.
+An independent live call with the configured server key returned 40 forecast
+intervals. During that initial check local PostgreSQL on port 55432 was
+stopped and the Docker PostgreSQL migration was applied. Later orchestration
+verification also reached the migrated native PostgreSQL instance successfully. Commit execution was not approved, so this slice remains
+uncommitted for review.
