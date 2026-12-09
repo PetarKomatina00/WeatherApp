@@ -180,3 +180,9 @@ watches `tmp/serbia-campsites.json` every two seconds and transactionally applie
 changes, including removals. Empty/invalid snapshots leave the committed catalog
 intact. `import-campsites.sh` performs the same synchronization once and exits.
 Restart an already running local session to enable the watcher.
+
+Backend source and shared API types are watched during native development. A
+change compiles the backend first, then replaces only its managed process; other
+services remain running. A compilation failure keeps the previous server and
+writes diagnostics to `local-dev/.state/backend.log`. Restart sessions launched
+before this watcher was added once to enable automatic reload.

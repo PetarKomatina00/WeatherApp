@@ -24,3 +24,52 @@
 .camping-card-actions button:hover{background:#f0f5f1}.camping-result .camping-card-source{margin-top:.9rem;font-size:.75rem;color:#6b7c70;text-decoration:underline;text-underline-offset:3px}
 
 .camping-result .camping-card-contacts a{display:inline;margin:0;color:#285d45;font-size:inherit;text-underline-offset:3px}
+
+/* Selected wishes and their match states are independent of website enrichment. */
+.camping-preferences{grid-column:1/-1;min-width:0;margin:0;padding:.75rem .9rem;border:1px solid #d7e3da;border-radius:12px;background:#ffffffb3}
+.camping-preferences legend{padding:0 .4rem;font-size:1rem;font-weight:700;color:#284c37}
+.camping-preferences-help{margin:0 0 .6rem;font-size:.85rem;line-height:1.5;color:#5a6d60}
+.camping-preferences-help:last-child{margin:.7rem 0 0}
+.camping-preference-fields{display:flex;flex-wrap:wrap;gap:.45rem .6rem}
+.camping-form .camping-preference-check{display:inline-flex;flex-direction:row;align-items:center;gap:.45rem;min-height:34px;padding:.35rem .65rem;border:1px solid #d7e3da;border-radius:8px;background:white;font-size:.85rem;font-weight:500;cursor:pointer}
+.camping-form .camping-preference-check input{width:16px;height:16px;min-height:0;padding:0;margin:0;accent-color:#246b55;flex:0 0 16px;cursor:pointer}
+.camping-preference-check:has(input:checked){background:#edf6f0;border-color:#528367;color:#204f36}
+.camping-preference-check:focus-within{outline:2px solid #246b55;outline-offset:2px}
+.camping-preference-fields label,.camping-tent-choice{font-size:.9rem}
+.camping-tent-choice{margin-top:.6rem}
+.camping-form>button{grid-column:1/-1;justify-self:start;min-width:190px}
+.camping-results>.camping-exact,.camping-results>.camping-approximate{grid-column:1/-1;min-width:0}
+.camping-exact>h3,.camping-approximate>h3{margin:.3rem 0 .35rem}
+.camping-section-description{margin:0 0 1rem;color:#607266;font-size:.9rem;line-height:1.5}
+.camping-approximate{margin-top:1rem;padding-top:1.2rem;border-top:1px solid #d8e1d9}
+.camping-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:1.2rem;align-items:start}
+.camping-card-badges{display:flex;flex-wrap:wrap;gap:.4rem;margin:.3rem 0 .7rem}
+.camping-card-badges span{display:inline-flex;align-items:center;padding:.35rem .55rem;border-radius:6px;font-size:.75rem;font-weight:700;line-height:1.35}
+.camping-recommendation-badge{background:#246b55;color:white}
+.camping-enrichment-badge{background:#fff1cd;color:#775411}
+.camping-result.is-recommended{border-color:#246b55;border-width:2px;border-top-width:5px;box-shadow:0 5px 24px #246b551c}
+.camping-result.has-enrichment{box-shadow:inset 4px 0 #d2a749,0 5px 20px #193f2c08}
+.camping-result.is-recommended.has-enrichment{box-shadow:inset 4px 0 #d2a749,0 5px 24px #246b5529}
+.camping-conditions{display:grid;gap:.4rem;list-style:none;margin:.2rem 0 .8rem;padding:0}
+.camping-conditions li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.5rem .65rem;border-radius:7px;font-size:.8rem;line-height:1.4}
+.camping-conditions li span{text-align:right;font-size:.75rem}
+.camping-condition-confirmed{background:#eef6ef;color:#286044}
+.camping-condition-unknown{background:#fff7e5;color:#795b1b}
+.camping-condition-unmet{background:#f9ece8;color:#8b4134}
+.camping-card-score{font-size:.8rem;font-weight:600;color:#486652;margin:.2rem 0 1rem}
+.camping-website-details{margin:.4rem 0 1rem;padding:.8rem;background:#fffcf3;border:1px solid #efdfb3;border-radius:9px;font-size:.85rem}
+.camping-website-details>summary{cursor:pointer;font-weight:700;color:#6f5319;line-height:1.5}
+.camping-website-details h5{font-size:.9rem;margin:1.1rem 0 .5rem;color:#493d25}
+.camping-website-checked,.camping-website-attribution{font-size:.73rem;color:#776c55;line-height:1.5}
+.camping-website-facts,.camping-website-prices{list-style:none;margin:0;padding:0}
+.camping-website-facts>li,.camping-website-prices>li{padding:.65rem 0;border-top:1px solid #ede5d0}
+.camping-website-facts p,.camping-website-prices p{margin:.3rem 0;line-height:1.5}
+.camping-website-evidence{font-size:.78rem;color:#6a665a}
+.camping-result .camping-website-attribution a{display:inline;margin:0;color:#735c24;text-underline-offset:3px}
+.camping-result .camping-website-sources a{font-size:.75rem;color:#735c24;text-underline-offset:3px}
+.camping-price-amount{font-weight:600;color:#594621}
+@media(max-width:850px){.camping-preference-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.camping-form>button{justify-self:stretch}.camping-tent-choice{max-width:none}}
+@media(max-width:420px){.camping-conditions li{align-items:start;flex-direction:column;gap:.15rem}.camping-conditions li span{text-align:left}.camping-preferences{padding:.8rem}}
+
+/* Search failures remain readable and actionable without exposing server details. */
+.camping-status.camping-error{padding:.75rem 1rem;background:#fff2ed;border:1px solid #efcfc4;border-left:4px solid #bb6148;border-radius:8px;color:#843d2c;line-height:1.5}

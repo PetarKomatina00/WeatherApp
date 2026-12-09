@@ -108,6 +108,21 @@ def run(command, env, cwd=ROOT, quiet=False):
         raise RuntimeError('A setup command failed; check tool installation, credentials and local-dev/README.md.')
 
 
+def backend_source_stamp():
+    """Watch both sides of the API contract, including bundled backend data."""
+    paths = [ROOT/'Cargo.lock', ROOT/'backend/Cargo.toml', ROOT/'shared/Cargo.toml', ROOT/'backend/Rocket.toml']
+    for directory in [ROOT/'backend/src', ROOT/'shared/src', ROOT/'backend/data']:
+        paths.extend(path for path in directory.rglob('*') if path.is_file())
+    stamp = []
+    for path in sorted(paths):
+        try:
+            info = path.stat()
+            stamp.append((str(path), info.st_mtime_ns, info.st_size))
+        except FileNotFoundError:
+            pass  # Editors may briefly replace files while saving.
+    return tuple(stamp)
+
+
 class Session:
     def __init__(self, env):
         self.env = env
@@ -131,6 +146,31 @@ class Session:
         finally:
             signal.pthread_sigmask(signal.SIG_SETMASK, previous)
         return process
+
+    def reload_backend(self, process):
+        # Compile first; an incomplete edit must not take down the working server.
+        with (STATE/'backend.log').open('ab') as log:
+            result = subprocess.run([tool('cargo'),'build','--locked','-p','backend','--bin','backend'],
+                                    cwd=ROOT, env=self.env, stdout=log, stderr=log)
+        if result.returncode:
+            print('Backend build failed; previous server retained. See local-dev/.state/backend.log.', flush=True)
+            return process
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGTERM)
+        try:
+            process.wait(timeout=STOP_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+        # Also clean up descendants if a launcher exited before its server.
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+        self.children = [(name, child) for name, child in self.children if child is not process]
+        replacement = self.spawn('backend',[tool('cargo'),'run','--locked','-p','backend','--bin','backend'],ROOT/'backend')
+        self.wait_http('http://127.0.0.1:8000/backend/camping/options',replacement,'backend')
+        print('Backend reloaded with updated source and shared API types.', flush=True)
+        return replacement
 
     def wait_http(self, url, process, name, timeout=600):
         deadline = time.monotonic()+timeout
@@ -309,7 +349,12 @@ def main():
             frontend=session.spawn('frontend',[trunk,'serve','--address','127.0.0.1','--port','8001'],ROOT/'frontend')
             session.wait_http('http://127.0.0.1:8001/',frontend,'frontend')
             print('Ready: http://127.0.0.1:8001 — Ctrl+C stops local services, retaining data.',flush=True)
+            backend_stamp = backend_source_stamp()
             while True:
+                updated_stamp = backend_source_stamp()
+                if updated_stamp != backend_stamp:
+                    backend_stamp = updated_stamp
+                    backend = session.reload_backend(backend)
                 for name,process in session.children:
                     if process.poll() is not None:
                         raise RuntimeError(f'{name} exited; inspect local-dev/.state/{name}.log.')

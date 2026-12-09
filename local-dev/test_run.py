@@ -73,6 +73,36 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'occupied'):
                 runner.free_port(server.getsockname()[1])
 
+    def test_backend_reload_watches_shared_contract_and_backend_source(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runner, 'ROOT', Path(tmp)):
+            root = Path(tmp)
+            shared = root/'shared/src/camping.rs'
+            backend = root/'backend/src/main.rs'
+            shared.parent.mkdir(parents=True)
+            backend.parent.mkdir(parents=True)
+            shared.write_text('old contract')
+            backend.write_text('old server')
+            initial = runner.backend_source_stamp()
+            shared.write_text('new boolean contract')
+            changed = runner.backend_source_stamp()
+            self.assertNotEqual(initial, changed)
+            backend.write_text('new request handler')
+            self.assertNotEqual(changed, runner.backend_source_stamp())
+            stable = runner.backend_source_stamp()
+            (root/'unrelated.txt').write_text('not watched')
+            self.assertEqual(stable, runner.backend_source_stamp())
+
+    def test_failed_rebuild_keeps_previous_backend(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runner,'STATE',Path(tmp)), patch.object(runner,'postgres_tools',return_value={}):
+            session = runner.Session(dict(os.environ))
+            old = object()
+            session.children = [('backend', old)]
+            with patch.object(runner.subprocess,'run') as build, patch.object(runner.os,'killpg') as kill, patch('builtins.print'):
+                build.return_value.returncode = 1
+                self.assertIs(session.reload_backend(old), old)
+                kill.assert_not_called()
+                self.assertEqual(session.children, [('backend', old)])
+
     def test_dotenv_is_data_not_shell_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'.env'

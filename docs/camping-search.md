@@ -147,3 +147,22 @@ after migrations; backend startup waits for its first successful import. The who
 `tmp` directory is mounted read-only so editor saves that replace the file work.
 Rebuild and recreate the stack to enable this service in an existing deployment.
 The watcher needs a running database and stops with its local session or container.
+
+## Phase 3 extension
+
+The search endpoint now supports optional amenity requirements and tent rental.
+Forbidden/informal source records are excluded from results; confirmed and
+approximate candidates are ranked separately. See [filtering and evidence](camping-filtering.md)
+for business rules and [phase verification](camping-phase3-report.md).
+
+## Search failures and radius increments
+
+The UI radius now uses 5 km steps from 5 to 200 km; map dragging snaps to the same
+increments. Typed in-range values round to the nearest step when committed. The
+API still accepts the documented 1–200 km numeric range for other callers.
+Search handles HTML proxy errors, empty/non-JSON responses, malformed success
+payloads and network failures with controlled Serbian messages. Raw parser or
+server messages are not displayed. Invalid request bodies return a JSON 400
+response from the camping route. Native development now watches backend source and shared API types and recompiles/
+restarts the backend after changes. Restart older launcher sessions once to enable
+this behavior.

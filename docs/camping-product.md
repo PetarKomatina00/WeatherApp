@@ -83,3 +83,14 @@ The offline GeoNames catalog supplies 164 city/administrative-seat centers witho
 a runtime external geocoder.
 Search currently includes all stored source objects with visible restriction labels.
 Equipment filters, scoring, weather and AI comparison remain future phases.
+
+## Phase 3 delivery
+
+Amenity requirements, tentative versus confirmed candidates, deterministic ranking
+and official website enrichment for Camp Dunav and Camping Belgrade Avala are
+implemented. This supersedes the earlier phase descriptions that listed filtering
+and crawling as future work. Weather scoring and AI comparison remain outside the
+current slice. See [behavior and limitations](camping-filtering.md),
+[crawler operation](campsite-crawlers.md) and the
+[phase verification report](camping-phase3-report.md). User review and commit/push
+approval remain pending.

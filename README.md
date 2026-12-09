@@ -13,7 +13,9 @@ Product direction: campsite recommendations in Serbia, based on dates, equipment
 location and required amenities. Route planning and origin/destination entry have
 been retired. A geographic campsite search is implemented with city selection, a draggable
 radius and map/list results; see [search behavior and verification](docs/camping-search.md).
-Recommendation scoring and campsite enrichment remain planned. See [product scope and next steps](docs/camping-product.md).
+Amenity filtering, deterministic ranking and official-site enrichment for Dunav and Avala
+are implemented; see [phase 3 behavior](docs/camping-filtering.md),
+[crawler operation](docs/campsite-crawlers.md) and [product scope](docs/camping-product.md).
 
 NGINX learning setup: the production Compose file places an HTTP reverse proxy
 in front of three backend instances using round robin. Responses identify their

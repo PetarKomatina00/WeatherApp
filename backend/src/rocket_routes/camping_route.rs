@@ -1,4 +1,4 @@
-//! Geographic discovery only: catalog inclusion is not an availability claim.
+//! Geographic discovery and evidence-based ranking, never a booking availability claim.
 use crate::DbConnection;
 use chrono::NaiveDate;
 use diesel::{
@@ -9,6 +9,16 @@ use rocket::{http::Status, response::status::Custom, serde::json::Json};
 use shared::camping::*;
 
 type Failure = Custom<Json<serde_json::Value>>;
+const AMENITIES: [(&str, &str); 8] = [
+    ("has_toilet", "Toalet"),
+    ("has_shower", "Tuš"),
+    ("has_parking", "Parking"),
+    ("has_electricity", "Struja"),
+    ("has_wifi", "Wi-Fi"),
+    ("has_refrigerator", "Frižider"),
+    ("has_drinking_water", "Pijaća voda"),
+    ("is_pet_friendly", "Ljubimci"),
+];
 fn failure(status: Status, message: &str) -> Failure {
     Custom(status, Json(serde_json::json!({"error":message})))
 }
@@ -36,6 +46,13 @@ fn validate(input: &CampsiteSearchRequest, current: &str) -> Result<CampingCity,
         .ok_or("Izaberite podržani grad.")?;
     if !input.radius_km.is_finite() || input.radius_km < 1.0 || input.radius_km > 200.0 {
         return Err("Radijus mora biti od 1 do 200 km.");
+    }
+    if input
+        .preferences
+        .keys()
+        .any(|key| !AMENITIES.iter().any(|(supported, _)| key == supported))
+    {
+        return Err("Izabrana pogodnost nije podržana.");
     }
     if input.arrival != current {
         return Err("Dolazak mora biti današnji datum. Osvežite stranicu.");
@@ -98,23 +115,14 @@ fn card_amenities(value: Option<&str>) -> Vec<CampsiteAmenity> {
     let fields: serde_json::Value = value
         .and_then(|v| serde_json::from_str(v).ok())
         .unwrap_or_default();
-    [
-        ("has_toilet", "Toalet"),
-        ("has_shower", "Tuš"),
-        ("has_parking", "Parking"),
-        ("has_electricity", "Struja"),
-        ("has_wifi", "Wi-Fi"),
-        ("has_refrigerator", "Frižider"),
-        ("has_drinking_water", "Pijaća voda"),
-        ("is_pet_friendly", "Ljubimci"),
-    ]
-    .into_iter()
-    .map(|(key, label)| CampsiteAmenity {
-        key: key.into(),
-        label: label.into(),
-        available: fields[key].as_bool(),
-    })
-    .collect()
+    AMENITIES
+        .into_iter()
+        .map(|(key, label)| CampsiteAmenity {
+            key: key.into(),
+            label: label.into(),
+            available: fields[key].as_bool(),
+        })
+        .collect()
 }
 fn contact_key(contact: &CampsiteContact) -> String {
     if contact.kind == "phone" {
@@ -240,6 +248,9 @@ fn same_campsite(a: &DiscoveryCandidate, b: &DiscoveryCandidate) -> bool {
     website || contact || operator
 }
 fn combine_cards(primary: &mut NearbyCampsite, other: NearbyCampsite) {
+    if primary.enrichment.is_none() {
+        primary.enrichment = other.enrichment;
+    }
     if primary.description.is_none() {
         primary.description = other.description;
     }
@@ -336,6 +347,123 @@ fn deduplicate(mut candidates: Vec<DiscoveryCandidate>) -> Vec<NearbyCampsite> {
     });
     cards
 }
+fn excluded_from_recommendations(tags: &serde_json::Value) -> bool {
+    let tag = |key: &str| tags[key].as_str().unwrap_or("").trim().to_ascii_lowercase();
+    matches!(tag("access").as_str(), "no" | "private")
+        || tag("informal") == "yes"
+        || tag("backcountry") == "yes"
+}
+/// Explicit disagreement between sources stays unknown; absence is never a negative.
+fn confirmed_value(camp: &NearbyCampsite, key: &str) -> Option<bool> {
+    let osm = camp
+        .amenities
+        .iter()
+        .find(|a| a.key == key)
+        .and_then(|a| a.available);
+    let mut values: std::collections::HashSet<bool> = osm.into_iter().collect();
+    if let Some(enrichment) = &camp.enrichment {
+        values.extend(
+            enrichment
+                .facts
+                .iter()
+                .filter(|fact| fact.key == key)
+                .filter_map(|fact| fact.confirmed),
+        );
+    }
+    if values.len() == 1 {
+        values.into_iter().next()
+    } else {
+        None
+    }
+}
+fn rank_campsites(
+    mut campsites: Vec<NearbyCampsite>,
+    input: &CampsiteSearchRequest,
+) -> Vec<NearbyCampsite> {
+    let has_criteria =
+        input.preferences.values().any(|selected| *selected) || input.tent_mode == TentMode::Rent;
+    for camp in &mut campsites {
+        // The displayed amenity state and the condition state use the same evidence.
+        let resolved: Vec<_> = AMENITIES
+            .iter()
+            .map(|(key, _)| (*key, confirmed_value(camp, key)))
+            .collect();
+        for amenity in &mut camp.amenities {
+            if let Some((_, value)) = resolved.iter().find(|(key, _)| *key == amenity.key) {
+                amenity.available = *value;
+            }
+        }
+        let mut conditions = Vec::new();
+        for (key, label) in AMENITIES {
+            if input.preferences.get(key) == Some(&true) {
+                conditions.push(CampsiteCondition {
+                    key: key.into(),
+                    label: label.into(),
+                    requirement: RequirementLevel::Required,
+                    status: match resolved
+                        .iter()
+                        .find(|(resolved_key, _)| *resolved_key == key)
+                        .and_then(|(_, value)| *value)
+                    {
+                        Some(true) => "confirmed",
+                        Some(false) => "unmet",
+                        None => "unknown",
+                    }
+                    .into(),
+                });
+            }
+        }
+        if input.tent_mode == TentMode::Rent {
+            conditions.push(CampsiteCondition {
+                key: "tent_rental".into(),
+                label: "Iznajmljivanje šatora".into(),
+                requirement: RequirementLevel::Required,
+                status: match confirmed_value(camp, "tent_rental") {
+                    Some(true) => "confirmed",
+                    Some(false) => "unmet",
+                    None => "unknown",
+                }
+                .into(),
+            });
+        }
+        // Every selected checkbox is a required positive condition; false is ignored.
+        let exact = conditions
+            .iter()
+            .all(|condition| condition.status == "confirmed");
+        let max_score = conditions.len() as u32;
+        let score = conditions
+            .iter()
+            .filter(|condition| condition.status == "confirmed")
+            .count() as u32;
+        camp.recommendation = Some(CampsiteRecommendation {
+            status: if exact { "confirmed" } else { "approximate" }.into(),
+            is_recommended: false,
+            score,
+            max_score,
+            conditions,
+        });
+    }
+    campsites.sort_by(|a, b| {
+        let a_rank = a.recommendation.as_ref().unwrap();
+        let b_rank = b.recommendation.as_ref().unwrap();
+        (b_rank.status == "confirmed")
+            .cmp(&(a_rank.status == "confirmed"))
+            .then(b_rank.score.cmp(&a_rank.score))
+            .then(a.distance_km.total_cmp(&b.distance_km))
+            .then(a.id.cmp(&b.id))
+    });
+    if has_criteria {
+        if let Some(first) = campsites.first_mut() {
+            let recommendation = first.recommendation.as_mut().unwrap();
+            recommendation.is_recommended = recommendation.status == "confirmed"
+                && recommendation
+                    .conditions
+                    .iter()
+                    .any(|condition| condition.status == "confirmed");
+        }
+    }
+    campsites
+}
 fn nearby(
     conn: &mut PgConnection,
     city: &CampingCity,
@@ -343,6 +471,7 @@ fn nearby(
 ) -> QueryResult<Vec<NearbyCampsite>> {
     // The small imported catalog is evaluated once per explicit search. No provider calls.
     let rows=diesel::sql_query("SELECT c.id::text,c.name,c.latitude,c.longitude,c.city,c.region,c.description,c.website,s.source_url,(s.raw_element->'tags')::text AS tags,to_jsonb(a)::text AS amenities,(SELECT jsonb_agg(jsonb_build_object('kind',contact_type,'value',value) ORDER BY contact_type,value)::text FROM campsite_contacts WHERE campsite_id=c.id) AS contacts FROM campsites c LEFT JOIN campsite_amenities a ON a.campsite_id=c.id LEFT JOIN LATERAL (SELECT source_url,raw_element FROM campsite_sources WHERE campsite_id=c.id AND source='openstreetmap' ORDER BY external_id LIMIT 1) s ON true").load::<CatalogRow>(conn)?;
+    let mut enrichments = super::camping_enrichment::load(conn)?;
     let mut found = Vec::new();
     for row in rows {
         let distance = distance_km(city.latitude, city.longitude, row.latitude, row.longitude);
@@ -354,6 +483,9 @@ fn nearby(
             .as_deref()
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or_default();
+        if excluded_from_recommendations(&tags) {
+            continue;
+        }
         let mut restrictions = Vec::new();
         if let Some(access) = tags["access"].as_str() {
             restrictions.push(match access {
@@ -383,6 +515,8 @@ fn nearby(
             names,
             operator,
             card: NearbyCampsite {
+                enrichment: enrichments.remove(&row.id),
+                recommendation: None,
                 id: row.id,
                 name: row.name,
                 latitude: row.latitude,
@@ -425,8 +559,14 @@ pub async fn options(db: DbConnection) -> Result<Json<CampingSearchOptions>, Fai
 #[post("/camping/search", format = "json", data = "<input>")]
 pub async fn search(
     db: DbConnection,
-    input: Json<CampsiteSearchRequest>,
+    input: Result<Json<CampsiteSearchRequest>, rocket::serde::json::Error<'_>>,
 ) -> Result<Json<CampsiteSearchResponse>, Failure> {
+    let input = input.map_err(|_| {
+        failure(
+            Status::BadRequest,
+            "Izabrani podaci nisu prihvaćeni. Osvežite stranicu i pokušajte ponovo.",
+        )
+    })?;
     db.run(move |conn| {
         let date = today(conn).map_err(|_| {
             failure(
@@ -446,7 +586,7 @@ pub async fn search(
             radius_km: input.radius_km,
             arrival: input.arrival.clone(),
             departure: input.departure.clone(),
-            campsites,
+            campsites: rank_campsites(campsites, &input),
         }))
     })
     .await
@@ -460,6 +600,8 @@ mod tests {
             radius_km: 25.0,
             arrival: "2026-12-08".into(),
             departure: "2026-12-09".into(),
+            preferences: Default::default(),
+            tent_mode: TentMode::Own,
         }
     }
     fn candidate(name: &str, lon: f64, site: Option<&str>, source: &str) -> DiscoveryCandidate {
@@ -481,8 +623,227 @@ mod tests {
                 restrictions: vec![],
                 source_url: Some(source.into()),
                 source_urls: vec![source.into()],
+                enrichment: None,
+                recommendation: None,
             },
         }
+    }
+    fn ranked_card(
+        id: &str,
+        distance: f64,
+        shower: Option<bool>,
+        wifi: Option<bool>,
+    ) -> NearbyCampsite {
+        let mut card = candidate(id, 20.0, None, id).card;
+        card.distance_km = distance;
+        card.amenities
+            .iter_mut()
+            .find(|a| a.key == "has_shower")
+            .unwrap()
+            .available = shower;
+        card.amenities
+            .iter_mut()
+            .find(|a| a.key == "has_wifi")
+            .unwrap()
+            .available = wifi;
+        card
+    }
+    fn enrichment(facts: &[(&str, Option<bool>)]) -> CampsiteEnrichment {
+        CampsiteEnrichment {
+            fetched_at: "2026-12-08T12:00:00Z".into(),
+            sources: vec!["https://example.invalid/services".into()],
+            prices: vec![],
+            facts: facts
+                .iter()
+                .map(|(key, confirmed)| CampsiteWebsiteFact {
+                    key: (*key).into(),
+                    label: (*key).into(),
+                    value: "Explicit site statement".into(),
+                    confirmed: *confirmed,
+                    source_url: "https://example.invalid/services".into(),
+                    evidence: "Explicit site statement".into(),
+                    fetched_at: "2026-12-08T12:00:00Z".into(),
+                })
+                .collect(),
+        }
+    }
+    #[test]
+    fn selected_conditions_are_required_before_match_count_and_distance() {
+        let mut q = request();
+        q.preferences.insert("has_shower".into(), true);
+        q.preferences.insert("has_wifi".into(), true);
+        let cards = rank_campsites(
+            vec![
+                ranked_card("unmet", 0.2, Some(false), Some(true)),
+                ranked_card("unknown", 0.1, None, Some(true)),
+                ranked_card("near-no-wifi", 1.0, Some(true), Some(false)),
+                ranked_card("far-wifi", 10.0, Some(true), Some(true)),
+                ranked_card("closer-wifi", 8.0, Some(true), Some(true)),
+            ],
+            &q,
+        );
+        assert_eq!(
+            cards
+                .iter()
+                .map(|card| card.id.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "closer-wifi",
+                "far-wifi",
+                "unknown",
+                "unmet",
+                "near-no-wifi"
+            ]
+        );
+        assert_eq!(
+            cards
+                .iter()
+                .filter(|c| c.recommendation.as_ref().unwrap().is_recommended)
+                .count(),
+            1
+        );
+        assert!(cards[0].recommendation.as_ref().unwrap().is_recommended);
+        assert_eq!(cards[0].recommendation.as_ref().unwrap().score, 2);
+        assert_eq!(cards[0].recommendation.as_ref().unwrap().max_score, 2);
+        for (card, status) in [(&cards[2], "unknown"), (&cards[3], "unmet")] {
+            let recommendation = card.recommendation.as_ref().unwrap();
+            assert_eq!(recommendation.status, "approximate");
+            assert!(!recommendation.is_recommended);
+            assert_eq!(recommendation.conditions.len(), 2);
+            assert_eq!(
+                recommendation
+                    .conditions
+                    .iter()
+                    .find(|c| c.key == "has_shower")
+                    .unwrap()
+                    .status,
+                status
+            );
+        }
+    }
+    #[test]
+    fn unchecked_preferences_do_not_filter_or_mean_forbidden() {
+        let mut query = request();
+        query.preferences.insert("has_wifi".into(), false);
+        let cards = rank_campsites(
+            vec![
+                ranked_card("with-wifi", 1.0, None, Some(true)),
+                ranked_card("without-wifi", 2.0, None, Some(false)),
+            ],
+            &query,
+        );
+        assert_eq!(cards.len(), 2);
+        assert!(cards.iter().all(|card| {
+            let result = card.recommendation.as_ref().unwrap();
+            result.status == "confirmed" && result.conditions.is_empty() && !result.is_recommended
+        }));
+        let raw = serde_json::to_value(&query).unwrap();
+        assert_eq!(raw["preferences"]["has_wifi"], false);
+        let mut invalid = raw;
+        invalid["preferences"]["has_wifi"] = serde_json::json!("preferred");
+        assert!(serde_json::from_value::<CampsiteSearchRequest>(invalid).is_err());
+    }
+    #[test]
+    fn enrichment_conflicts_stay_unknown_and_only_explicit_rental_can_pass() {
+        let mut q = request();
+        q.preferences.insert("has_shower".into(), true);
+        let mut conflict = ranked_card("conflict", 1.0, Some(false), None);
+        conflict.enrichment = Some(enrichment(&[("has_shower", Some(true))]));
+        let mut supplement = ranked_card("supplement", 2.0, None, None);
+        supplement.enrichment = Some(enrichment(&[("has_shower", Some(true))]));
+        let mut site_conflict = ranked_card("site-conflict", 3.0, None, None);
+        site_conflict.enrichment = Some(enrichment(&[
+            ("has_shower", Some(true)),
+            ("has_shower", Some(false)),
+        ]));
+        let cards = rank_campsites(vec![conflict, supplement, site_conflict], &q);
+        assert_eq!(cards[0].id, "supplement");
+        for card in &cards[1..] {
+            assert_eq!(
+                card.amenities
+                    .iter()
+                    .find(|a| a.key == "has_shower")
+                    .unwrap()
+                    .available,
+                None
+            );
+            assert_eq!(card.recommendation.as_ref().unwrap().status, "approximate");
+            assert_eq!(
+                card.recommendation.as_ref().unwrap().conditions[0].status,
+                "unknown"
+            );
+        }
+        q.preferences.clear();
+        q.tent_mode = TentMode::Rent;
+        let mut pitches = ranked_card("tent-pitches", 1.0, None, None);
+        pitches.enrichment = Some(enrichment(&[("tent_pitches", Some(true))]));
+        pitches
+            .enrichment
+            .as_mut()
+            .unwrap()
+            .prices
+            .push(CampsiteWebsitePrice {
+                description: "Tent pitch".into(),
+                amount: Some(10.0),
+                currency: Some("EUR".into()),
+                charging_unit: Some("night".into()),
+                source_url: "https://example.invalid/prices".into(),
+                evidence: "Tent pitch 10 EUR".into(),
+                fetched_at: "2026-12-08T12:00:00Z".into(),
+            });
+        let mut rental = ranked_card("rental", 2.0, None, None);
+        rental.enrichment = Some(enrichment(&[("tent_rental", Some(true))]));
+        let cards = rank_campsites(vec![pitches, rental], &q);
+        assert_eq!(cards[0].id, "rental");
+        assert!(cards[0].recommendation.as_ref().unwrap().is_recommended);
+        assert_eq!(
+            cards[1].recommendation.as_ref().unwrap().conditions[0].status,
+            "unknown"
+        );
+        assert_eq!(
+            cards[1].recommendation.as_ref().unwrap().status,
+            "approximate"
+        );
+    }
+    #[test]
+    fn no_requested_confirmation_means_no_recommendation_and_only_explicit_exclusions_apply() {
+        let mut q = request();
+        let cards = rank_campsites(vec![ranked_card("plain", 1.0, Some(true), Some(true))], &q);
+        assert!(!cards[0].recommendation.as_ref().unwrap().is_recommended);
+        q.preferences.insert("has_wifi".into(), true);
+        let cards = rank_campsites(
+            vec![
+                ranked_card("unknown", 1.0, None, None),
+                ranked_card("no", 2.0, None, Some(false)),
+            ],
+            &q,
+        );
+        assert!(cards
+            .iter()
+            .all(|card| !card.recommendation.as_ref().unwrap().is_recommended));
+        q.preferences.insert("has_shower".into(), true);
+        let cards = rank_campsites(
+            vec![ranked_card("approximate-only", 1.0, None, Some(true))],
+            &q,
+        );
+        assert!(!cards[0].recommendation.as_ref().unwrap().is_recommended);
+        for tags in [
+            serde_json::json!({"access":"no"}),
+            serde_json::json!({"access":" Private "}),
+            serde_json::json!({"informal":"yes"}),
+            serde_json::json!({"backcountry":"yes"}),
+        ] {
+            assert!(excluded_from_recommendations(&tags));
+        }
+        for tags in [
+            serde_json::json!({}),
+            serde_json::json!({"camp_site":"basic"}),
+            serde_json::json!({"access":"customers","informal":"no"}),
+        ] {
+            assert!(!excluded_from_recommendations(&tags));
+        }
+        q.preferences.insert("invented".into(), true);
+        assert!(validate(&q, "2026-12-08").is_err());
     }
     #[test]
     fn duplicate_scripts_merge_contacts_and_sources_without_merging_distinct_sites() {

@@ -38,6 +38,15 @@ diesel::table! {
 }
 
 diesel::table! {
+    campsite_enrichments (campsite_id, provider) {
+        campsite_id -> Uuid,
+        provider -> Text,
+        document -> Jsonb,
+        updated_at -> Timestamptz,
+    }
+}
+
+diesel::table! {
     campsite_prices (id) {
         id -> Uuid,
         campsite_id -> Uuid,
@@ -93,6 +102,7 @@ diesel::table! {
 diesel::joinable!(campsite_amenities -> campsites (campsite_id));
 diesel::joinable!(campsite_contacts -> campsite_sources (source_id));
 diesel::joinable!(campsite_contacts -> campsites (campsite_id));
+diesel::joinable!(campsite_enrichments -> campsites (campsite_id));
 diesel::joinable!(campsite_prices -> campsite_sources (source_id));
 diesel::joinable!(campsite_prices -> campsites (campsite_id));
 diesel::joinable!(campsite_rentals -> campsite_sources (source_id));
@@ -103,6 +113,7 @@ diesel::allow_tables_to_appear_in_same_query!(
     api_logs,
     campsite_amenities,
     campsite_contacts,
+    campsite_enrichments,
     campsite_prices,
     campsite_rentals,
     campsite_sources,

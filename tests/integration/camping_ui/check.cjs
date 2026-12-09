@@ -8,6 +8,26 @@ const built=Boolean(process.argv[2]);
 const root=path.resolve(process.argv[2]||'frontend/public');
 let searches=0, mode='ok', lastRequest;
 const cities=JSON.parse(fs.readFileSync(path.resolve('backend/data/serbian-cities.json'),'utf8'));
+// Controlled API responses exercise UI composition independently of ranking tests.
+const websiteEnrichment=()=>({
+ fetched_at:'2026-12-08T11:00:00Z',sources:['https://camp.example.invalid/services','javascript:alert(1)'],
+ facts:[
+  {key:'tent_rental',label:'Iznajmljivanje šatora',value:'Šatori za iznajmljivanje',confirmed:true,source_url:'https://camp.example.invalid/services',evidence:'Šatori za iznajmljivanje <img src=x onerror=alert(1)>',fetched_at:'2026-12-08T11:00:00Z'},
+  {key:'season',label:'Sezona rada',value:'April–oktobar',confirmed:null,source_url:'https://camp.example.invalid/services',evidence:'Otvoreno od aprila do oktobra.',fetched_at:'2026-12-08T11:00:00Z'},
+ ],
+ prices:[{description:'Odrasla osoba <script>alert(1)</script>',amount:12.5,currency:'EUR',charging_unit:'po osobi / noć',source_url:'https://camp.example.invalid/prices',evidence:'Adult 12.50 EUR per night.',fetched_at:'2026-12-08T11:00:00Z'}]
+});
+const conditions=(approximate=false)=>[
+ {key:'has_toilet',label:'Toalet',requirement:'required',status:approximate?'unknown':'confirmed'},
+ {key:'has_wifi',label:'Wi-Fi',requirement:'required',status:approximate?'unmet':'confirmed'},
+ {key:'has_shower',label:'Tuš',requirement:'required',status:approximate?'unknown':'confirmed'},
+ {key:'tent_rental',label:'Iznajmljivanje šatora',requirement:'required',status:approximate?'unknown':'confirmed'},
+];
+const phase3Campsites=combined=>[
+ {id:'recommended',name:'Preporučeni kamp',latitude:44.82,longitude:20.46,distance_km:1.5,website:'https://camp.example.invalid/',amenities:[{key:'has_toilet',label:'Toalet',available:true}],contacts:[],restrictions:[],source_urls:[],enrichment:combined?websiteEnrichment():null,recommendation:{status:'confirmed',is_recommended:true,score:4,max_score:4,conditions:conditions()}},
+ {id:'enriched',name:'Kamp sa podacima sajta',latitude:44.83,longitude:20.46,distance_km:2.5,website:'https://camp.example.invalid/',amenities:[],contacts:[],restrictions:[],source_urls:[],enrichment:websiteEnrichment(),recommendation:{status:'confirmed',is_recommended:false,score:4,max_score:4,conditions:conditions()}},
+ {id:'approximate',name:'Približni kamp',latitude:44.84,longitude:20.46,distance_km:.5,website:null,amenities:[],contacts:[],restrictions:[],source_urls:[],enrichment:null,recommendation:{status:'approximate',is_recommended:false,score:0,max_score:4,conditions:conditions(true)}}
+];
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const json=(status,body)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(body));};
@@ -17,7 +37,14 @@ const server=http.createServer((req,res)=>{
  if(url.pathname==='/backend/camping/search'){
   searches++;let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
    lastRequest=JSON.parse(body);
-   if(mode==='error')return json(503,{error:'Kontrolisana greška pretrage'});
+   if(mode==='error')return json(503,{error:'SQLSTATE secret internal error'});
+   if(mode==='html-error'){res.writeHead(502,{'Content-Type':'text/html'});return res.end('<html>Internal Server Error</html>');}
+   if(mode==='html-invalid'){res.writeHead(400,{'Content-Type':'text/html'});return res.end('<html>Invalid legacy request</html>');}
+   if(mode==='invalid-json'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('not json');}
+   if(mode==='empty-response'){res.writeHead(200);return res.end();}
+   if(mode==='invalid-shape')return json(200,{});
+   if(mode==='network-error')return res.destroy();
+   if(mode.startsWith('phase3'))return json(200,{...lastRequest,city:cities.find(c=>c.id===lastRequest.city_id),campsites:phase3Campsites(mode==='phase3-combined')});
    json(200,{...lastRequest,city:cities.find(c=>c.id===lastRequest.city_id),campsites:mode==='empty'?[]:[{id:'fixture',name:null,latitude:44.82,longitude:20.46,distance_km:1.2,description:'Mirno mesto uz reku.',website:'https://camp.example.invalid/',city:'Test grad',region:'Test region',amenities:[{key:'has_toilet',label:'Toalet',available:true},{key:'has_shower',label:'Tuš',available:false},{key:'has_wifi',label:'Wi-Fi',available:null}],contacts:[{kind:'phone',value:'+381 11 123456'},{kind:'email',value:'reception@camp.example.invalid'}],restrictions:['Privatan pristup','<img src=x onerror=alert(1)>'],source_url:'https://www.openstreetmap.org/node/1',source_urls:['https://www.openstreetmap.org/node/1','https://www.openstreetmap.org/way/1']},{id:'no-site',name:'Kamp bez sajta',latitude:44.83,longitude:20.46,distance_km:2.2,website:null,restrictions:[]},{id:'unsafe-site',name:'Neispravan link',latitude:44.84,longitude:20.46,distance_km:3.2,website:'javascript:alert(1)',restrictions:[]}]});
   });return;
  }
@@ -48,6 +75,12 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('[name=arrival]').inputValue(),'2026-12-08');
   assert.equal(await page.locator('[name=arrival]').isDisabled(),true);
   assert.equal(await page.locator('[name=departure]').inputValue(),'2026-12-09');
+  assert.equal(await page.locator('[name=radius]').getAttribute('step'),'5');
+  assert.equal(await page.locator('[name=radius]').getAttribute('min'),'5');
+  await page.locator('[name=radius]').press('ArrowUp');
+  assert.equal(await page.locator('[name=radius]').inputValue(),'30');
+  await page.locator('[name=radius]').press('ArrowDown');
+  assert.equal(await page.locator('[name=radius]').inputValue(),'25');
   const diameter=()=>page.locator('path[fill-opacity="0.09"]').evaluate(node=>node.getBBox().width);
   const initialDiameter=await diameter();
   await page.locator('[name=radius]').fill('10');
@@ -99,10 +132,101 @@ const server=http.createServer((req,res)=>{
   mode='empty';await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
   await page.getByText('Nema kampova u izabranom krugu.',{exact:false}).waitFor();
   mode='error';await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
-  await page.getByText('Kontrolisana greška pretrage',{exact:true}).waitFor();
+  await page.getByText('Pretraga kampova trenutno nije dostupna. Pokušajte ponovo za nekoliko trenutaka.',{exact:true}).waitFor();
+  for(const failureMode of ['html-error','html-invalid','invalid-json','empty-response','invalid-shape','network-error']){
+   mode=failureMode;
+   await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
+   const message=failureMode==='html-invalid'?'Izabrani podaci nisu prihvaćeni. Osvežite stranicu i pokušajte ponovo.':failureMode==='network-error'?'Nije moguće povezati se sa serverom. Proverite vezu i pokušajte ponovo.':'Pretraga kampova trenutno nije dostupna. Pokušajte ponovo za nekoliko trenutaka.';
+   await page.getByText(message,{exact:true}).waitFor();
+   assert.equal(await page.locator('.camping-result').count(),0);
+   assert.equal(await page.getByRole('button',{name:'Pronađi kampove',exact:true}).isEnabled(),true);
+   assert.ok(!/JSON|SQLSTATE|Internal Server Error|legacy request/.test(await page.locator('.camping-status').innerText()));
+  }
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),JSON.stringify(await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>window.innerWidth+1).slice(0,8).map(e=>({tag:e.tagName,class:e.className,right:e.getBoundingClientRect().right})))));
   await page.screenshot({path:'/tmp/weather-camping-mobile.png',fullPage:true});
+  // Phase 3: controls do not search implicitly; API decides ranking, UI separates
+  // confirmed/approximate groups and composes recommendation with website facts.
+  await page.setViewportSize({width:1280,height:1000});
+  const beforePreferences=searches;
+  assert.equal(await page.locator('[name^=preference_]').count(),8);
+  for(const key of ['has_toilet','has_shower','has_parking','has_electricity','has_wifi','has_refrigerator','has_drinking_water','is_pet_friendly']){
+   assert.equal(await page.locator(`[name=preference_${key}]`).isChecked(),false);
+  }
+  assert.equal(await page.locator('[name=tent_mode]').isChecked(),false);
+  await page.locator('[name=preference_has_toilet]').check();
+  await page.locator('[name=preference_has_wifi]').check();
+  await page.locator('[name=preference_has_shower]').check();
+  await page.locator('[name=tent_mode]').check();
+  assert.equal(searches,beforePreferences);
+  mode='phase3';
+  await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
+  const recommended=page.locator('.camping-result').filter({has:page.getByRole('heading',{name:'Preporučeni kamp',exact:true})});
+  const enriched=page.locator('.camping-result').filter({has:page.getByRole('heading',{name:'Kamp sa podacima sajta',exact:true})});
+  const approximate=page.locator('.camping-result').filter({has:page.getByRole('heading',{name:'Približni kamp',exact:true})});
+  await recommended.waitFor();
+  assert.deepEqual(lastRequest.preferences,{has_toilet:true,has_shower:true,has_wifi:true});
+  assert.equal(lastRequest.tent_mode,'rent');
+  assert.equal(await page.locator('.camping-exact .camping-result').count(),2);
+  assert.equal(await page.locator('.camping-status').textContent(),'Potvrđena poklapanja: 2 · Približni predlozi: 1.');
+  assert.equal(await page.locator('.camping-exact h3').textContent(),'Potvrđena poklapanja: 2');
+  assert.equal(await page.locator('.camping-approximate h3').textContent(),'Približni predlozi: 1');
+  assert.equal(await page.locator('.camping-approximate .camping-result').count(),1);
+  assert.equal(await recommended.evaluate(card=>card.classList.contains('is-recommended')),true);
+  assert.equal(await recommended.evaluate(card=>card.classList.contains('has-enrichment')),false);
+  assert.equal(await recommended.locator('.camping-recommendation-badge').textContent(),'Preporučen kamp');
+  assert.equal(await enriched.evaluate(card=>card.classList.contains('is-recommended')),false);
+  assert.equal(await enriched.evaluate(card=>card.classList.contains('has-enrichment')),true);
+  assert.equal(await enriched.locator('.camping-enrichment-badge').textContent(),'Podaci sa zvaničnog sajta');
+  assert.equal(await approximate.locator('.camping-condition-unknown').count(),3);
+  assert.equal(await approximate.locator('.camping-condition-unmet').count(),1);
+  assert.equal(await recommended.locator('.camping-condition-confirmed').count(),4);
+  assert.equal(await recommended.locator('.camping-condition-unknown').count(),0);
+  assert.ok((await approximate.textContent()).includes('Nepoznato'));
+  assert.ok((await approximate.textContent()).includes('Nije ispunjeno'));
+  const details=enriched.locator('.camping-website-details');
+  await details.locator('summary').click();
+  assert.equal(await details.getByText('April–oktobar',{exact:false}).isVisible(),true);
+  assert.ok((await details.textContent()).includes('EUR'));
+  assert.ok((await details.textContent()).includes('2026'));
+  assert.ok((await details.textContent()).includes('<script>alert(1)</script>'));
+  assert.equal(await page.locator('.camping-result img,.camping-result script').count(),0);
+  assert.equal(await page.locator('.camping-result a[href^="javascript:"]').count(),0);
+  assert.equal(await details.getByRole('link').count()>0,true);
+  for(const href of await details.locator('a').evaluateAll(links=>links.map(link=>link.href))){
+   assert.ok(/^https?:\/\//.test(href),`Unsafe evidence link: ${href}`);
+  }
+  await page.screenshot({path:'/tmp/weather-phase3-separate-desktop.png',fullPage:true});
+  mode='phase3-combined';
+  await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
+  await page.locator('.camping-result.is-recommended.has-enrichment').waitFor();
+  assert.equal(await recommended.locator('.camping-recommendation-badge').isVisible(),true);
+  assert.equal(await recommended.locator('.camping-enrichment-badge').isVisible(),true);
+  assert.equal(await page.locator('.camping-recommendation-badge').count(),1);
+  assert.equal(await page.locator('.camping-enrichment-badge').count(),2);
+  await recommended.locator('.camping-website-details summary').click();
+  await page.screenshot({path:'/tmp/weather-phase3-combined-desktop.png',fullPage:true});
+  for(const width of [390,320]){
+   await page.setViewportSize({width,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),`Phase 3 overflow at ${width}px`);
+   assert.equal(await recommended.locator('.camping-recommendation-badge').isVisible(),true);
+   assert.equal(await recommended.locator('.camping-enrichment-badge').isVisible(),true);
+   await page.screenshot({path:`/tmp/weather-phase3-combined-mobile-${width}.png`,fullPage:true});
+  }
+  const allPreferences={};
+  for(const key of ['has_toilet','has_shower','has_parking','has_electricity','has_wifi','has_refrigerator','has_drinking_water','is_pet_friendly']){
+   await page.locator(`[name=preference_${key}]`).check();
+   allPreferences[key]=true;
+  }
+  await page.locator('[name=tent_mode]').uncheck();
+  await page.getByRole('button',{name:'Pronađi kampove',exact:true}).click();
+  await page.locator('.camping-result.is-recommended.has-enrichment').waitFor();
+  assert.deepEqual(lastRequest.preferences,allPreferences);
+  assert.equal(lastRequest.tent_mode,'own');
+  const beforeReset=searches;
+  await page.locator('[name=preference_has_wifi]').uncheck();
+  assert.equal(await page.locator('.camping-result').count(),0);
+  assert.equal(searches,beforeReset);
   await page.clock.setSystemTime(new Date('2026-12-09T12:00:00Z'));
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   assert.equal(await page.locator('[name=arrival]').inputValue(),'2026-12-09');
@@ -120,6 +244,6 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>unmountCampingPlanner(document.querySelector('.camping-planner')));
   assert.equal(await page.locator('.leaflet-container').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('PASS: locked dates, synchronized radius drag/input, explicit requests only, markers, text safety, invalid radius, empty/error states, mobile width and cleanup');
+  console.log('PASS: dates, radius, explicit requests, markers, safe contacts, filter submission, confirmed/approximate groups, condition statuses, recommended/enriched/combined cards, safe website evidence, 320px/390px mobile, empty/error states and cleanup');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;server.close();});
