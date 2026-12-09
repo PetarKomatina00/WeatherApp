@@ -21,17 +21,46 @@ pub fn load(conn: &mut PgConnection) -> QueryResult<HashMap<String, CampsiteEnri
         let document: CampsiteEnrichment = serde_json::from_str(&row.document)
             .map_err(|error| diesel::result::Error::DeserializationError(Box::new(error)))?;
         if let Some(existing) = documents.get_mut(&row.campsite_id) {
-            existing.fetched_at = existing.fetched_at.clone().max(document.fetched_at);
-            existing.sources.extend(document.sources);
-            existing.sources.sort();
-            existing.sources.dedup();
-            existing.facts.extend(document.facts);
-            existing.prices.extend(document.prices);
+            merge(existing, document);
         } else {
             documents.insert(row.campsite_id, document);
         }
     }
     Ok(documents)
+}
+
+/// Keep all independent website claims when OSM representations are consolidated.
+pub fn merge(existing: &mut CampsiteEnrichment, other: CampsiteEnrichment) {
+    existing.fetched_at = existing.fetched_at.clone().max(other.fetched_at);
+    existing.sources.extend(other.sources);
+    existing.sources.sort();
+    existing.sources.dedup();
+    for fact in other.facts {
+        if !existing.facts.iter().any(|value| {
+            value.key == fact.key
+                && value.value == fact.value
+                && value.confirmed == fact.confirmed
+                && value.source_url == fact.source_url
+                && value.fetched_at == fact.fetched_at
+                && value.evidence == fact.evidence
+                && value.label == fact.label
+        }) {
+            existing.facts.push(fact);
+        }
+    }
+    for price in other.prices {
+        if !existing.prices.iter().any(|value| {
+            value.description == price.description
+                && value.amount == price.amount
+                && value.currency == price.currency
+                && value.charging_unit == price.charging_unit
+                && value.source_url == price.source_url
+                && value.fetched_at == price.fetched_at
+                && value.evidence == price.evidence
+        }) {
+            existing.prices.push(price);
+        }
+    }
 }
 
 #[cfg(test)]

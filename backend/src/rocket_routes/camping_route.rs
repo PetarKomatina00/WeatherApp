@@ -101,7 +101,18 @@ struct CatalogRow {
     contacts: Option<String>,
 }
 fn safe_website(value: &str) -> Option<String> {
-    let url = reqwest::Url::parse(value.trim()).ok()?;
+    let value = value.trim();
+    if value.is_empty() || value.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let normalized = if value.starts_with("//") {
+        format!("https:{value}")
+    } else if value.contains("://") {
+        value.to_string()
+    } else {
+        format!("https://{value}")
+    };
+    let url = reqwest::Url::parse(&normalized).ok()?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()
         || !url.username().is_empty()
@@ -109,7 +120,94 @@ fn safe_website(value: &str) -> Option<String> {
     {
         return None;
     }
+    if !value.contains("://") && !url.host_str()?.contains('.') {
+        return None;
+    }
     Some(url.to_string())
+}
+fn social_platform(value: &str) -> Option<&'static str> {
+    let url = reqwest::Url::parse(value).ok()?;
+    let host = url.host_str()?.to_ascii_lowercase();
+    for (platform, domains) in [
+        ("instagram", &["instagram.com", "instagr.am"][..]),
+        ("facebook", &["facebook.com", "fb.com", "fb.me"][..]),
+        ("youtube", &["youtube.com", "youtu.be"][..]),
+        ("tiktok", &["tiktok.com"][..]),
+        ("x", &["twitter.com", "x.com"][..]),
+        ("linkedin", &["linkedin.com"][..]),
+    ] {
+        if domains
+            .iter()
+            .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
+        {
+            return Some(platform);
+        }
+    }
+    None
+}
+fn card_links(
+    website: Option<&str>,
+    tags: &serde_json::Value,
+) -> (Option<String>, Vec<CampsiteSocialLink>) {
+    let mut official = None;
+    let mut socials = Vec::new();
+    let mut candidates: Vec<(String, Option<&str>)> = Vec::new();
+    for value in [
+        website,
+        tags["website"].as_str(),
+        tags["contact:website"].as_str(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        candidates.extend(value.split(';').map(|value| (value.trim().into(), None)));
+    }
+    for (platform, keys) in [
+        ("instagram", &["instagram", "contact:instagram"][..]),
+        ("facebook", &["facebook", "contact:facebook"][..]),
+        ("x", &["twitter", "contact:twitter"][..]),
+        ("tiktok", &["tiktok", "contact:tiktok"][..]),
+        ("youtube", &["youtube", "contact:youtube"][..]),
+    ] {
+        for value in keys.iter().filter_map(|key| tags[*key].as_str()) {
+            candidates.extend(
+                value
+                    .split(';')
+                    .map(|value| (value.trim().into(), Some(platform))),
+            );
+        }
+    }
+    for (value, hinted) in candidates {
+        let handle = value.trim_start_matches('@');
+        let normalized = if matches!(hinted, Some("instagram" | "facebook"))
+            && !handle.is_empty()
+            && handle
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+            && !handle.ends_with(".com")
+        {
+            format!("https://www.{}.com/{handle}/", hinted.unwrap())
+        } else {
+            value
+        };
+        let Some(url) = safe_website(&normalized) else {
+            continue;
+        };
+        if let Some(platform) = social_platform(&url) {
+            if !socials
+                .iter()
+                .any(|link: &CampsiteSocialLink| link.url == url)
+            {
+                socials.push(CampsiteSocialLink {
+                    platform: platform.into(),
+                    url,
+                });
+            }
+        } else if hinted.is_none() && official.is_none() {
+            official = Some(url);
+        }
+    }
+    (official, socials)
 }
 fn card_amenities(value: Option<&str>) -> Vec<CampsiteAmenity> {
     let fields: serde_json::Value = value
@@ -149,6 +247,9 @@ fn unique_contacts(contacts: Vec<CampsiteContact>) -> Vec<CampsiteContact> {
                 kind: contact.kind.clone(),
                 value: value.into(),
             };
+            if item.kind == "phone" && !item.value.chars().any(|c| c.is_ascii_digit()) {
+                continue;
+            }
             if seen.insert(contact_key(&item)) {
                 result.push(item);
             }
@@ -205,6 +306,7 @@ struct DiscoveryCandidate {
     card: NearbyCampsite,
     names: Vec<String>,
     operator: Option<String>,
+    excluded: bool,
 }
 fn same_campsite(a: &DiscoveryCandidate, b: &DiscoveryCandidate) -> bool {
     if distance_km(
@@ -225,6 +327,7 @@ fn same_campsite(a: &DiscoveryCandidate, b: &DiscoveryCandidate) -> bool {
     }
     let host = |site: &Option<String>| {
         site.as_deref()
+            .filter(|value| social_platform(value).is_none())
             .and_then(|s| reqwest::Url::parse(s).ok())
             .and_then(|url| {
                 url.host_str()
@@ -235,6 +338,9 @@ fn same_campsite(a: &DiscoveryCandidate, b: &DiscoveryCandidate) -> bool {
         .zip(host(&b.card.website))
         .is_some_and(|(a, b)| a == b);
     let contact = a.card.contacts.iter().any(|a| {
+        if a.kind == "phone" && !a.value.chars().any(|c| c.is_ascii_digit()) {
+            return false;
+        }
         b.card
             .contacts
             .iter()
@@ -248,8 +354,21 @@ fn same_campsite(a: &DiscoveryCandidate, b: &DiscoveryCandidate) -> bool {
     website || contact || operator
 }
 fn combine_cards(primary: &mut NearbyCampsite, other: NearbyCampsite) {
-    if primary.enrichment.is_none() {
-        primary.enrichment = other.enrichment;
+    if let Some(other_enrichment) = other.enrichment {
+        match &mut primary.enrichment {
+            Some(existing) => super::camping_enrichment::merge(existing, other_enrichment),
+            None => primary.enrichment = Some(other_enrichment),
+        }
+    }
+    for link in other.social_links {
+        if !primary.social_links.contains(&link) {
+            primary.social_links.push(link);
+        }
+    }
+    for key in other.conflicting_amenities {
+        if !primary.conflicting_amenities.contains(&key) {
+            primary.conflicting_amenities.push(key);
+        }
     }
     if primary.description.is_none() {
         primary.description = other.description;
@@ -310,6 +429,10 @@ fn deduplicate(mut candidates: Vec<DiscoveryCandidate>) -> Vec<NearbyCampsite> {
     }
     let mut cards = Vec::new();
     for group in groups {
+        // A second OSM representation must not bypass an explicit prohibition.
+        if group.iter().any(|candidate| candidate.excluded) {
+            continue;
+        }
         let conflicts: std::collections::HashSet<String> = group
             .iter()
             .flat_map(|candidate| candidate.card.amenities.iter().map(|a| a.key.clone()))
@@ -333,11 +456,18 @@ fn deduplicate(mut candidates: Vec<DiscoveryCandidate>) -> Vec<NearbyCampsite> {
         for member in members {
             combine_cards(&mut primary, member.card);
         }
+        for key in &conflicts {
+            if !primary.conflicting_amenities.contains(key) {
+                primary.conflicting_amenities.push(key.clone());
+            }
+        }
         for amenity in &mut primary.amenities {
-            if conflicts.contains(&amenity.key) {
+            if primary.conflicting_amenities.contains(&amenity.key) {
                 amenity.available = None;
             }
         }
+        primary.conflicting_amenities.sort();
+        primary.conflicting_amenities.dedup();
         cards.push(primary);
     }
     cards.sort_by(|a, b| {
@@ -354,13 +484,13 @@ fn excluded_from_recommendations(tags: &serde_json::Value) -> bool {
         || tag("backcountry") == "yes"
 }
 /// Explicit disagreement between sources stays unknown; absence is never a negative.
-fn confirmed_value(camp: &NearbyCampsite, key: &str) -> Option<bool> {
-    let osm = camp
+fn evidence_values(camp: &NearbyCampsite, key: &str) -> std::collections::HashSet<bool> {
+    let mut values: std::collections::HashSet<bool> = camp
         .amenities
         .iter()
-        .find(|a| a.key == key)
-        .and_then(|a| a.available);
-    let mut values: std::collections::HashSet<bool> = osm.into_iter().collect();
+        .filter(|amenity| amenity.key == key)
+        .filter_map(|amenity| amenity.available)
+        .collect();
     if let Some(enrichment) = &camp.enrichment {
         values.extend(
             enrichment
@@ -370,12 +500,24 @@ fn confirmed_value(camp: &NearbyCampsite, key: &str) -> Option<bool> {
                 .filter_map(|fact| fact.confirmed),
         );
     }
+    values
+}
+fn confirmed_value(camp: &NearbyCampsite, key: &str) -> Option<bool> {
+    if camp
+        .conflicting_amenities
+        .iter()
+        .any(|conflict| conflict == key)
+    {
+        return None;
+    }
+    let values = evidence_values(camp, key);
     if values.len() == 1 {
         values.into_iter().next()
     } else {
         None
     }
 }
+
 fn rank_campsites(
     mut campsites: Vec<NearbyCampsite>,
     input: &CampsiteSearchRequest,
@@ -383,7 +525,14 @@ fn rank_campsites(
     let has_criteria =
         input.preferences.values().any(|selected| *selected) || input.tent_mode == TentMode::Rent;
     for camp in &mut campsites {
-        // The displayed amenity state and the condition state use the same evidence.
+        // Preserve disagreements before replacing raw values with resolved display states.
+        for (key, _) in AMENITIES {
+            if evidence_values(camp, key).len() > 1
+                && !camp.conflicting_amenities.iter().any(|k| k == key)
+            {
+                camp.conflicting_amenities.push(key.into());
+            }
+        }
         let resolved: Vec<_> = AMENITIES
             .iter()
             .map(|(key, _)| (*key, confirmed_value(camp, key)))
@@ -483,9 +632,7 @@ fn nearby(
             .as_deref()
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or_default();
-        if excluded_from_recommendations(&tags) {
-            continue;
-        }
+        let excluded = excluded_from_recommendations(&tags);
         let mut restrictions = Vec::new();
         if let Some(access) = tags["access"].as_str() {
             restrictions.push(match access {
@@ -511,9 +658,11 @@ fn nearby(
             .chain(row.name.as_deref().map(normalized_name))
             .collect();
         let operator = tags["operator"].as_str().map(normalized_name);
+        let (website, social_links) = card_links(row.website.as_deref(), &tags);
         found.push(DiscoveryCandidate {
             names,
             operator,
+            excluded,
             card: NearbyCampsite {
                 enrichment: enrichments.remove(&row.id),
                 recommendation: None,
@@ -525,12 +674,9 @@ fn nearby(
                 city: row.city,
                 region: row.region,
                 description: row.description,
-                website: row.website.as_deref().and_then(safe_website).or_else(|| {
-                    tags["website"]
-                        .as_str()
-                        .and_then(safe_website)
-                        .or_else(|| tags["contact:website"].as_str().and_then(safe_website))
-                }),
+                website,
+                social_links,
+                conflicting_amenities: Vec::new(),
                 amenities: card_amenities(row.amenities.as_deref()),
                 contacts: card_contacts(row.contacts.as_deref(), &tags),
                 restrictions,
@@ -608,6 +754,7 @@ mod tests {
         DiscoveryCandidate {
             names: vec![normalized_name(name)],
             operator: None,
+            excluded: false,
             card: NearbyCampsite {
                 id: source.into(),
                 name: Some(name.into()),
@@ -624,6 +771,8 @@ mod tests {
                 source_url: Some(source.into()),
                 source_urls: vec![source.into()],
                 enrichment: None,
+                social_links: Vec::new(),
+                conflicting_amenities: Vec::new(),
                 recommendation: None,
             },
         }
@@ -667,6 +816,49 @@ mod tests {
                 .collect(),
         }
     }
+    #[test]
+    fn excluded_duplicate_cannot_reappear_through_an_unrestricted_record() {
+        let mut blocked = candidate(
+            "Камп Дунав",
+            20.3558,
+            Some("https://campdunav.com"),
+            "blocked",
+        );
+        blocked.excluded = true;
+        let allowed = candidate(
+            "Kamp Dunav",
+            20.3551,
+            Some("https://campdunav.com"),
+            "allowed",
+        );
+        let independent = candidate("Other campsite", 20.4, None, "independent");
+        let cards = deduplicate(vec![allowed, blocked, independent]);
+        assert_eq!(cards.len(), 1);
+        assert_eq!(cards[0].id, "independent");
+    }
+
+    #[test]
+    fn placeholder_phone_numbers_do_not_merge_distinct_campsites() {
+        let contacts = card_contacts(
+            None,
+            &serde_json::json!({"phone":"-; unknown; +381 11 123456"}),
+        );
+        assert_eq!(contacts.len(), 1);
+        assert_eq!(contacts[0].value, "+381 11 123456");
+        let mut a = candidate("Camping", 20.3558, None, "a");
+        let mut b = candidate("Camping", 20.3551, None, "b");
+        a.card.contacts.push(CampsiteContact {
+            kind: "phone".into(),
+            value: "-".into(),
+        });
+        b.card.contacts.push(CampsiteContact {
+            kind: "phone".into(),
+            value: "unknown".into(),
+        });
+        assert!(!same_campsite(&a, &b));
+        assert_eq!(deduplicate(vec![a, b]).len(), 2);
+    }
+
     #[test]
     fn selected_conditions_are_required_before_match_count_and_distance() {
         let mut q = request();
@@ -889,6 +1081,90 @@ mod tests {
         assert_eq!(cards[0].contacts.len(), 3);
         assert_eq!(cards[0].source_urls.len(), 2);
         assert!(cards[0].source_url.as_deref().unwrap().contains("/way/"));
+    }
+    #[test]
+    fn links_distinguish_websites_social_profiles_and_bare_handles() {
+        let tags = serde_json::json!({"website":"https://instagram.com/camp/","contact:website":"www.camp.example","contact:instagram":"camp.profile","contact:facebook":"CampPage"});
+        let (website, socials) = card_links(Some("https://facebook.com/CampPage"), &tags);
+        assert_eq!(website.as_deref(), Some("https://www.camp.example/"));
+        assert!(socials.iter().any(|link| link.platform == "instagram"
+            && link.url == "https://www.instagram.com/camp.profile/"));
+        assert!(socials
+            .iter()
+            .any(|link| link.platform == "facebook"
+                && link.url == "https://www.facebook.com/CampPage/"));
+        let (website, socials) = card_links(
+            Some("https://www.facebook.com/only-social"),
+            &serde_json::json!({}),
+        );
+        assert!(website.is_none());
+        assert_eq!(socials[0].platform, "facebook");
+        assert_eq!(
+            safe_website("www.longtour.org").as_deref(),
+            Some("https://www.longtour.org/")
+        );
+        for value in [
+            "javascript:alert(1)",
+            "wordpress@campkalinovac.com",
+            "https://user:pass@example.com",
+        ] {
+            assert!(safe_website(value).is_none());
+        }
+        assert_eq!(
+            social_platform("https://instagram.com.evil.example/camp"),
+            None
+        );
+        let a = candidate("Same camp", 20.0, Some("https://instagram.com/first"), "a");
+        let b = candidate(
+            "Same camp",
+            20.0001,
+            Some("https://instagram.com/second"),
+            "b",
+        );
+        assert!(!same_campsite(&a, &b));
+    }
+    #[test]
+    fn duplicate_merge_keeps_all_evidence_and_conflicts_through_ranking() {
+        let mut a = candidate("Kamp", 20.0, Some("https://camp.example"), "a");
+        let mut b = candidate("Kamp", 20.0001, Some("https://camp.example"), "b");
+        a.card
+            .amenities
+            .iter_mut()
+            .find(|v| v.key == "has_shower")
+            .unwrap()
+            .available = Some(false);
+        b.card
+            .amenities
+            .iter_mut()
+            .find(|v| v.key == "has_shower")
+            .unwrap()
+            .available = Some(true);
+        a.card.enrichment = Some(enrichment(&[("has_shower", Some(true))]));
+        b.card.enrichment = Some(enrichment(&[("has_wifi", Some(true))]));
+        b.card.social_links.push(CampsiteSocialLink {
+            platform: "instagram".into(),
+            url: "https://instagram.com/camp".into(),
+        });
+        let merged = deduplicate(vec![a, b]);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].enrichment.as_ref().unwrap().facts.len(), 2);
+        assert_eq!(merged[0].social_links.len(), 1);
+        let mut query = request();
+        query.preferences.insert("has_shower".into(), true);
+        let ranked = rank_campsites(merged, &query);
+        assert_eq!(
+            ranked[0].recommendation.as_ref().unwrap().status,
+            "approximate"
+        );
+        assert_eq!(
+            ranked[0].recommendation.as_ref().unwrap().conditions[0].status,
+            "unknown"
+        );
+        let ranked_again = rank_campsites(ranked, &query);
+        assert_eq!(
+            ranked_again[0].recommendation.as_ref().unwrap().status,
+            "approximate"
+        );
     }
     #[test]
     fn card_details_preserve_unknowns_contacts_and_safe_websites() {

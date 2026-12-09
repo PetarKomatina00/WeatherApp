@@ -35,6 +35,11 @@ pub struct CampsiteContact {
     pub kind: String,
     pub value: String,
 }
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
+pub struct CampsiteSocialLink {
+    pub platform: String,
+    pub url: String,
+}
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct NearbyCampsite {
     pub id: String,
@@ -46,6 +51,10 @@ pub struct NearbyCampsite {
     pub region: Option<String>,
     pub description: Option<String>,
     pub website: Option<String>,
+    #[serde(default)]
+    pub social_links: Vec<CampsiteSocialLink>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conflicting_amenities: Vec<String>,
     pub amenities: Vec<CampsiteAmenity>,
     pub contacts: Vec<CampsiteContact>,
     pub restrictions: Vec<String>,

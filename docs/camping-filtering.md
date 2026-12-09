@@ -17,6 +17,9 @@ means owned equipment. Pitch prices never prove equipment rental.
 All selected conditions must be explicitly true for a full match. Unknown/false
 conditions lead to a separate approximate section with per-condition states.
 Explicit OSM access=no/private, informal=yes and backcountry=yes are excluded.
+Exclusions apply to the entire matched duplicate group, so another OSM
+representation cannot bypass an explicit exclusion. Placeholder phone values
+without digits are discarded and never establish duplicate identity.
 A basic campsite alone or absent access tag does not prove a prohibition.
 
 Full matches sort by distance. Approximate matches sort by the number of confirmed
@@ -28,8 +31,16 @@ With no selections there is no preference-based recommendation.
 Original OSM values remain in storage. Website facts are independent evidence;
 missing fields stay unknown. Contradictory explicit evidence must not become a
 confirmed match. No probability or AI-generated fact is used to fill missing data.
+Duplicate consolidation retains independent website evidence and social links.
+Conflicting amenity evidence remains unknown through subsequent ranking passes.
 
 ## Website data and presentation
+
+Official websites take priority over social profiles. Instagram and Facebook URLs
+from website fields or dedicated OSM contact tags are classified separately;
+bare profile handles are supported. A social-only campsite explicitly states that
+no official website is listed. Its primary action opens Instagram, then Facebook
+when Instagram is absent. Additional profiles appear in the details modal.
 
 Separate adapters inspect the official Camp Dunav and Camping Belgrade Avala sites.
 Each stored fact and price retains its source URL, retrieval time and evidence text.
@@ -38,7 +49,10 @@ and provider. An official website source identity protects independent evidence
 when the OSM snapshot is synchronized. The crawler does not replace original OSM
 columns or run during a search request.
 
-Cards show website data in expandable details with source links, prices and dates.
+Cards keep website data behind a details button. A centered modal displays only
+the selected campsite's website facts, prices, source links and retrieval dates.
+It has independent scrolling, X/Escape dismissal, keyboard focus containment and
+focus restoration, preserving compact result cards.
 The website badge and recommendation marker are independent so an enriched
 recommendation displays both. Amounts retain currency and charging terms; no
 party total or booking availability is calculated. Site update times and crawl

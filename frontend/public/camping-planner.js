@@ -1,6 +1,7 @@
 /* Leaflet bridge. Source strings are rendered as text, never HTML. */
 (() => {
   const widgets = new WeakMap();
+  let dialogSequence = 0;
   const text = (tag, value, className) => {
     const node = document.createElement(tag);
     node.textContent = value;
@@ -18,6 +19,16 @@
       return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null;
     } catch { return null; }
   };
+  const socialPlatform = value => {
+    try{
+      const host=new URL(value).hostname.toLowerCase();
+      for(const [platform,domains] of [['instagram',['instagram.com','instagr.am']],['facebook',['facebook.com','fb.com','fb.me']],['youtube',['youtube.com','youtu.be']],['tiktok',['tiktok.com']],['x',['x.com','twitter.com']],['linkedin',['linkedin.com']]]){
+        if(domains.some(domain=>host===domain || host.endsWith(`.${domain}`)))return platform;
+      }
+    }catch{}
+    return null;
+  };
+  const socialNames={instagram:'Instagram',facebook:'Facebook',youtube:'YouTube',tiktok:'TikTok',x:'X',linkedin:'LinkedIn'};
   const externalLink = (label, href, className) => {
     const link = text('a', label, className);
     link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
@@ -70,6 +81,46 @@
     }
     const status = host.querySelector('.camping-status');
     const results = host.querySelector('.camping-results');
+    const dialog=text('dialog','','camping-details-dialog');
+    dialog.id=`camping-details-${++dialogSequence}`;
+    const dialogHeader=text('header','','camping-dialog-header');
+    const dialogHeading=text('div','','camping-dialog-heading');
+    const dialogTitle=text('h3','');dialogTitle.id=`${dialog.id}-title`;
+    dialog.setAttribute('aria-labelledby',dialogTitle.id);
+    const dialogCaption=text('p','Detalji i cene sa zvaničnog sajta','camping-eyebrow');
+    dialogHeading.append(dialogCaption,dialogTitle);
+    const closeButton=text('button','×','camping-dialog-close');
+    closeButton.type='button';closeButton.setAttribute('aria-label','Zatvori detalje');closeButton.autofocus=true;
+    const dialogBody=text('div','','camping-dialog-body');
+    dialogHeader.append(dialogHeading,closeButton);dialog.append(dialogHeader,dialogBody);host.append(dialog);
+    let previousOverflow=null,dialogOpener=null;
+    const restoreDialog=()=>{
+      if(dialog.open)return;
+      if(previousOverflow!==null){document.body.style.overflow=previousOverflow;previousOverflow=null;}
+      const opener=dialogOpener;dialogOpener=null;dialogBody.replaceChildren();
+      if(opener?.isConnected)opener.focus({preventScroll:true});
+    };
+    const closeDialog=()=>{if(dialog.open)dialog.close();restoreDialog();};
+    closeButton.addEventListener('click',closeDialog);
+    dialog.addEventListener('cancel',event=>{event.preventDefault();closeDialog();});
+    dialog.addEventListener('close',restoreDialog);
+    dialog.addEventListener('keydown',event=>{
+      if(event.key!=='Tab')return;
+      const controls=[...dialog.querySelectorAll('button,a[href],summary,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter(node=>!node.disabled && node.getClientRects().length);
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey && document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first.focus();}
+    });
+    dialog.addEventListener('click',event=>{
+      if(event.target!==dialog)return;
+      const bounds=dialog.getBoundingClientRect();
+      if(event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom)closeDialog();
+    });
+    const openDialog=(name,content,opener,caption='Detalji i cene sa zvaničnog sajta')=>{
+      dialogCaption.textContent=caption;dialogTitle.textContent=name;dialogBody.replaceChildren(content);dialogOpener=opener;
+      previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';dialog.showModal();
+    };
+
     const map = L.map(host.querySelector('.camping-map')).setView([44.1,20.8],7);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)'
@@ -85,6 +136,7 @@
 
     const setStatus = (message, error=false) => {status.textContent=message;status.classList.toggle('camping-error',error);};
     const invalidate = () => {
+      closeDialog();
       sequence++; controller?.abort(); controller=null;
       markers.clearLayers();results.replaceChildren();submit.disabled=!current;
       setStatus(current?'Pritisnite „Pronađi kampove” za izabranu oblast.':'Izaberite grad.');
@@ -140,6 +192,7 @@
     const dateTimer=setInterval(syncToday,30000);
     window.addEventListener('focus',syncToday);
     widgets.set(host,{map,abort:()=>{
+      closeDialog();
       alive=false;startup.abort();controller?.abort();clearInterval(dateTimer);window.removeEventListener('focus',syncToday);
     }});
     departure.addEventListener('input',invalidate);
@@ -234,7 +287,15 @@
             detail.append(text('p',unknown.map(item=>item.label).join(', ')));card.append(detail);
           }else if(!known.length)card.append(text('p','Podaci o pogodnostima još nisu navedeni.','camping-card-muted'));
           for(const restriction of camp.restrictions||[])card.append(text('p',restriction,'camping-restriction'));
-          const website=safeWebsite(camp.website);
+          const recordedWebsite=safeWebsite(camp.website);
+          const website=recordedWebsite && !socialPlatform(recordedWebsite)?recordedWebsite:null;
+          const socials=[];
+          for(const item of [...(camp.social_links||[]),...(recordedWebsite && socialPlatform(recordedWebsite)?[{url:recordedWebsite}]:[])]){
+            const url=safeWebsite(item.url),platform=url && socialPlatform(url);
+            if(platform && !socials.some(link=>link.url===url))socials.push({url,platform});
+          }
+          const social=(socials.find(link=>link.platform==='instagram')||socials.find(link=>link.platform==='facebook')||socials[0]);
+          const primary=website?{url:website,label:'Otvori sajt ↗'}:social?{url:social.url,label:social.platform==='instagram'?'Otvori IG sajt ↗':social.platform==='facebook'?'Otvori FB sajt ↗':`Otvori ${socialNames[social.platform]} profil ↗`}:null;
           if(camp.contacts?.length || website){
             const contacts=text('dl','','camping-card-contacts');
             for(const contact of camp.contacts||[]){
@@ -252,18 +313,26 @@
             }
             card.append(contacts);
           }
-          if(isEnriched){
-            const detail=text('details','','camping-website-details');
-            detail.append(text('summary','Detalji i cene sa sajta'));
-            detail.append(text('p',`Provereno: ${checkedDate(enrichment.fetched_at)}`,'camping-website-checked'));
+          if(isEnriched || socials.length){
+            const detail=text('div','','camping-website-details');
+            if(isEnriched)detail.append(text('p',`Provereno: ${checkedDate(enrichment.fetched_at)}`,'camping-website-checked'));
+            if(socials.length){
+              detail.append(text('h5','Društvene mreže'));
+              const links=text('ul','','camping-social-links');
+              for(const link of socials){const item=text('li','');item.append(externalLink(socialNames[link.platform],link.url));links.append(item);}
+              detail.append(links);
+            }
             const evidenceFor=(item,parent)=>{
-              if(item.evidence)parent.append(text('p',item.evidence,'camping-website-evidence'));
+              if(item.evidence && item.evidence!==item.value){
+                const proof=text('details','','camping-website-proof');
+                proof.append(text('summary','Originalni navod sa sajta'),text('p',item.evidence,'camping-website-evidence'));parent.append(proof);
+              }
               const source=safeWebsite(item.source_url);
               const attribution=text('p',`Provereno: ${checkedDate(item.fetched_at)}`,'camping-website-attribution');
               if(source)attribution.append(document.createTextNode(' · '),externalLink('Izvor ↗',source));
               parent.append(attribution);
             };
-            if(enrichment.facts?.length){
+            if(enrichment?.facts?.length){
               detail.append(text('h5','Informacije i usluge'));
               const facts=text('ul','','camping-website-facts');
               for(const fact of enrichment.facts){
@@ -271,7 +340,7 @@
               }
               detail.append(facts);
             }
-            if(enrichment.prices?.length){
+            if(enrichment?.prices?.length){
               detail.append(text('h5','Objavljeni cenovnik'));
               detail.append(text('p','Cene su prenete sa sajta i mogu se promeniti. Proverite iznos i uslove direktno sa kampom.','camping-card-muted'));
               const prices=text('ul','','camping-website-prices');
@@ -283,18 +352,24 @@
               }
               detail.append(prices);
             }
-            const sourceLinks=[...new Set(enrichment.sources||[])].map(safeWebsite).filter(Boolean);
+            const sourceLinks=[...new Set(enrichment?.sources||[])].map(safeWebsite).filter(Boolean);
             if(sourceLinks.length){
               const sources=text('div','','camping-website-sources');
               for(const [index,source] of sourceLinks.entries())sources.append(externalLink(`Zvanični izvor ${index+1} ↗`,source));
               detail.append(sources);
             }
-            card.append(detail);
+            const open=text('button',isEnriched?'Detalji i cene sa sajta':'Više detalja','camping-website-open');
+            open.type='button';open.setAttribute('aria-haspopup','dialog');open.setAttribute('aria-controls',dialog.id);
+            open.addEventListener('click',()=>openDialog(name,detail,open,isEnriched?'Detalji i cene sa zvaničnog sajta':'Linkovi ka kampu'));card.append(open);
           }
           const actions=text('div','','camping-card-actions');
-          if(website){
-            const link=text('a','Otvori sajt ↗','camping-card-website');link.href=website;link.target='_blank';link.rel='noopener noreferrer';actions.append(link);
-          }else card.append(text('p','Sajt nije naveden.','camping-card-muted'));
+          if(primary){
+            actions.append(externalLink(primary.label,primary.url,'camping-card-website'));
+          }
+          if(!website){
+            const message=social?(socials.length===1?`Zvanični sajt nije naveden. Dostupna je ${socialNames[social.platform]} stranica.`:'Zvanični sajt nije naveden. Dostupne su društvene mreže.'):'Sajt nije naveden.';
+            card.append(text('p',message,'camping-card-muted'));
+          }
           const marker=L.circleMarker([camp.latitude,camp.longitude],{radius:isRecommended?9:7,color:isRecommended?'#246b55':isEnriched?'#a37722':'#174e79',fillOpacity:0.85}).addTo(markers);
           marker.bindPopup(text('span',name));
           const focus=text('button','Prikaži na mapi');focus.type='button';focus.addEventListener('click',()=>{map.panTo(marker.getLatLng());marker.openPopup();});actions.append(focus);card.append(actions);
