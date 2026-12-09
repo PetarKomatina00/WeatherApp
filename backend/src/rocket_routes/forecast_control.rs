@@ -10,10 +10,14 @@ const LEASE: Duration = Duration::from_secs(45);
 const WAIT: Duration = Duration::from_secs(15);
 const WORK_TIMEOUT: Duration = Duration::from_secs(20);
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ControlError {
     Unavailable,
     RateLimited(u64),
+    NotConfigured,
+    ProviderUnavailable,
+    InvalidProviderData,
+    StorageUnavailable,
 }
 
 #[derive(Clone)]

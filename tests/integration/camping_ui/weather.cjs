@@ -12,7 +12,7 @@ const cities=[{id:'beograd',name:'Beograd',latitude:44.8125,longitude:20.4612}];
 function forecast(request){
  const index=Number(request.campsite_id.slice(5));
  const weather=index===0?{weather_ids:[211,501],description:'Grmljavina sa kišom',rain_mm_3h:3,snow_mm_3h:0,thunderstorm:true}:index===1?{weather_ids:[601],description:'Sneg',rain_mm_3h:0,snow_mm_3h:4,thunderstorm:false}:{weather_ids:[800],description:'Vedro <img src=x onerror=alert(1)>',rain_mm_3h:0,snow_mm_3h:0,thunderstorm:false};
- return {campsite_id:request.campsite_id,fetched_at:'2026-12-09T12:00:00Z',source:'OpenWeather',days:Array.from({length:10},(_,i)=>{
+ return {campsite_id:request.campsite_id,fetched_at:'2026-12-09T12:00:00Z',source:'OpenWeather',freshness:'fresh',age_seconds:0,refresh_error:null,days:Array.from({length:10},(_,i)=>{
   const date=`2026-12-${String(9+i).padStart(2,'0')}`,timestamp=`${date}T15:00:00Z`;
   const warnings=index===0?[
    {code:'thunderstorm',timestamp,value:null,threshold:null,unit:null},
@@ -37,7 +37,7 @@ const server=http.createServer((req,res)=>{
   let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
    searches++;const query=JSON.parse(body);
    if(mode==='guest')return json(401,{});
-   const results=mode==='empty'?[]:mode==='limited'||mode==='unauthorized'?camps.slice(0,1):camps;
+   const results=mode==='empty'?[]:['limited','unauthorized','stale','expiring','retry_failure','not_configured'].includes(mode)?camps.slice(0,1):camps;
    json(200,{...query,city:cities[0],campsites:results});
   });return;
  }
@@ -51,10 +51,23 @@ const server=http.createServer((req,res)=>{
     active--;
     if(state==='unauthorized')return json(401,{});
     if(state==='limited')return json(429,{retry_after_secs:1},{'Retry-After':'1'});
+    if(state==='retry_failure')return json(503,{code:'forecast_provider_unavailable',error:'SECRET provider details'});
+    if(state==='not_configured')return json(503,{code:'forecast_not_configured',error:'SECRET API key missing'});
     if(state==='normal'&&input.campsite_id==='camp-3'){
      res.writeHead(502,{'Content-Type':'text/html'});res.end('<html>Private provider detail</html>');return;
     }
-    json(200,forecast(input));
+    const result=forecast(input);
+    if(state==='stale'||(state==='stale_queue'&&input.campsite_id==='camp-0')){
+     result.freshness='stale';result.age_seconds=1800;result.fetched_at='2026-12-09T11:30:00Z';
+     result.refresh_error={code:'forecast_rate_limited',message:'SECRET ignored provider message',retry_after_secs:2};
+    }
+    if(state==='expiring'){
+     result.freshness='stale';result.age_seconds=3540;result.fetched_at='2026-12-09T11:01:00Z';
+     result.refresh_error={code:'forecast_provider_unavailable',message:'SECRET ignored provider message',retry_after_secs:null};
+     result.days[0].slots.push({...result.days[0].slots[0],timestamp:'2026-12-09T11:00:00Z',temperature_c:99});
+     result.days[0].warnings.push({code:'high_temperature',timestamp:'2026-12-09T11:00:00Z',value:99,threshold:32,unit:'°C'});
+    }
+    json(200,result);
    },delay);
   });return;
  }
@@ -133,6 +146,45 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('.camping-result').count(),0);
   assert.equal(await page.locator('.camping-weather-open').count(),0);
   assert.ok(calls.length-stale<=3,'Cancelled queue must not start old campsites');
+  mode='stale';await search();
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-card')?.classList.contains('is-stale'));
+  assert.match(await page.locator('.camping-weather-card').innerText(),/ranije preuzetu prognozu/);
+  assert.match(await page.locator('.camping-weather-age').innerText(),/Starost: 30 min/);
+  assert.ok(!(await page.locator('.camping-weather-card').innerText()).includes('SECRET'));
+  await page.getByRole('button',{name:'Vremenska prognoza',exact:true}).click();
+  assert.ok(await page.locator('.camping-weather-retry').isDisabled(),'Stale fallback honors provider retry countdown');
+  await page.waitForTimeout(2200);
+  await page.waitForFunction(()=>!document.querySelector('.camping-weather-retry').disabled);
+  mode='retry_failure';await page.locator('.camping-weather-retry').click();
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-stale[role=status]')?.textContent.includes('Servis vremenske prognoze trenutno ne odgovara'));
+  assert.equal(await page.locator('.camping-weather-intervals li').count(),1,'Failed manual refresh retains prior available forecast');
+  assert.match(await page.locator('.camping-weather-meta').innerText(),/11:30|12:30/,'Original fetched time is preserved');
+  assert.ok(!(await page.getByRole('dialog').innerText()).includes('SECRET'));
+  assert.match(await page.locator('.camping-weather-progress').innerText(),/1 pribavljeno/,'A failed refresh does not count an available stale forecast as unavailable');
+  mode='healthy';await page.locator('.camping-weather-retry').click();
+  await page.waitForFunction(()=>!document.querySelector('.camping-weather-card')?.classList.contains('is-stale'));
+  assert.ok(await page.locator('.camping-weather-retry').isHidden(),'Successful refresh clears stale state and retry');
+  await page.keyboard.press('Escape');
+  mode='not_configured';await search();
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-card-state')?.textContent.includes('još nije podešena'));
+  assert.ok(!(await page.locator('.camping-weather-card').innerText()).includes('SECRET'));
+  mode='stale_queue';const queuedCalls=calls.length;await search();
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-card')?.classList.contains('is-stale'));
+  await page.waitForTimeout(1100);
+  assert.equal(calls.length-queuedCalls,3,'Stale rate limit pauses the remaining request queue');
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-progress')?.dataset.completed==='7');
+  mode='expiring';await search();
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-card')?.classList.contains('is-stale'));
+  await page.getByRole('button',{name:'Vremenska prognoza',exact:true}).click();
+  assert.equal(await page.locator('.camping-weather-intervals li').count(),1,'Terms before aligned provider time are hidden');
+  assert.ok(!(await page.locator('.camping-weather-alerts').innerText()).includes('99 °C'),'Warnings from expired terms are hidden');
+  mode='retry_failure';await page.locator('.camping-weather-retry').click();
+  await page.waitForFunction(()=>!document.querySelector('.camping-weather-retry').disabled);
+  await page.clock.fastForward(61000);
+  await page.waitForFunction(()=>document.querySelector('.camping-weather-card-state')?.textContent.includes('zastarela'));
+  assert.equal(await page.locator('.camping-weather-warning-badges,.camping-weather-badges,.camping-weather-alerts,.camping-weather-intervals').count(),0,'After 60min no old slots, warnings or weather badges remain');
+  assert.match(await page.locator('.camping-weather-panel').innerText(),/zastarela/);
+  await page.keyboard.press('Escape');
   mode='limited';await search();
   await page.waitForFunction(()=>document.querySelector('.camping-weather-card-state')?.textContent.match(/ogranič|kasnije|poziva|saček/i));
   const limitedCalls=calls.length;
@@ -145,6 +197,6 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>window.weatherLogins===2);
   assert.equal(calls.length,beforeGuest,'Guest search never schedules forecasts');
   assert.deepEqual(errors,[]);
-  console.log('PASS: backend warnings, unavailable date suppression, automatic forecasts, bounded concurrency, per-camp rain/thunder/snow, partial/unavailable dates, no display fetches, scoped retry, cancellation, 429, login and mobile');
+  console.log('PASS: automatic forecasts, backend warnings, unavailable-date suppression, stale fallback, safe errors, retry retention, queue cooldown, bounded concurrency, cancellation, login and mobile');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exit(1)});

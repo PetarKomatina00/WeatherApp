@@ -101,4 +101,6 @@ data and makes no external requests. It is not production implementation.
 
 User reviews the implemented option 1. Review evidence is recorded in
 `docs/camping-forecast.md`. Commit/push remains subject to authorization.
-Weather warning thresholds and weather-based ranking are separate future steps.
+Application warnings and a bounded one-hour stale fallback are implemented in the
+next approved slice; verification is recorded in `docs/camping-forecast.md`.
+Weather-based ranking and historical snapshot cleanup remain separate proposals.

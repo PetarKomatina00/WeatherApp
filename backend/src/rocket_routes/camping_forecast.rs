@@ -1,4 +1,4 @@
-//! Authenticated five-day forecasts with application warning thresholds.
+//! Authenticated five-day forecasts, application warnings and bounded stale fallback.
 mod warnings;
 use super::forecast_control::ControlError;
 pub use super::forecast_control::ForecastResources;
@@ -20,6 +20,7 @@ use uuid::Uuid;
 pub use warnings::ForecastWarning;
 use warnings::Thresholds;
 
+#[derive(Debug)]
 pub struct Failure {
     status: Status,
     body: serde_json::Value,
@@ -36,23 +37,68 @@ impl<'r> Responder<'r, 'static> for Failure {
     }
 }
 fn failure(status: Status, message: &str) -> Failure {
+    let code = match status.code {
+        400 => "invalid_request",
+        401 => "login_required",
+        403 => "forbidden",
+        404 => "campsite_not_found",
+        _ => "forecast_storage_unavailable",
+    };
     Failure {
         status,
-        body: serde_json::json!({"error":message}),
+        body: serde_json::json!({"error":message,"code":code}),
         retry_after: None,
     }
 }
-fn control_failure(error: ControlError) -> Failure {
-    match error {
-        ControlError::Unavailable => failure(
-            Status::ServiceUnavailable,
-            "Prognoza trenutno nije dostupna. Pokušajte ponovo kasnije.",
+fn refresh_error(error: ControlError) -> RefreshError {
+    let (code, message, retry_after_secs) = match error {
+        ControlError::Unavailable => (
+            "forecast_coordination_unavailable",
+            "Pribavljanje prognoze trenutno nije dostupno. Pokušajte ponovo kasnije.",
+            None,
         ),
-        ControlError::RateLimited(seconds) => Failure {
-            status: Status::TooManyRequests,
-            body: serde_json::json!({"error":"Trenutno se pribavlja veliki broj prognoza. Pokušajte ponovo malo kasnije.","retry_after_secs":seconds}),
-            retry_after: Some(seconds),
+        ControlError::RateLimited(seconds) => (
+            "forecast_rate_limited",
+            "Trenutno se pribavlja veliki broj prognoza. Pokušajte ponovo malo kasnije.",
+            Some(seconds),
+        ),
+        ControlError::NotConfigured => (
+            "forecast_not_configured",
+            "Prognoza trenutno nije podešena. Pokušajte ponovo kasnije.",
+            None,
+        ),
+        ControlError::ProviderUnavailable => (
+            "forecast_provider_unavailable",
+            "Servis vremenske prognoze trenutno ne odgovara. Pokušajte ponovo kasnije.",
+            None,
+        ),
+        ControlError::InvalidProviderData => (
+            "forecast_invalid_provider_data",
+            "Servis trenutno ne vraća ispravnu prognozu. Pokušajte ponovo kasnije.",
+            None,
+        ),
+        ControlError::StorageUnavailable => (
+            "forecast_storage_unavailable",
+            "Sačuvana prognoza trenutno nije dostupna. Pokušajte ponovo kasnije.",
+            None,
+        ),
+    };
+    RefreshError {
+        code,
+        message,
+        retry_after_secs,
+    }
+}
+fn control_failure(error: ControlError) -> Failure {
+    let error = refresh_error(error);
+    Failure {
+        status: if error.retry_after_secs.is_some() {
+            Status::TooManyRequests
+        } else {
+            Status::ServiceUnavailable
         },
+        body: serde_json::json!({"error":error.message,"code":error.code,"retry_after_secs":error.retry_after_secs}),
+        retry_after: error.retry_after_secs,
     }
 }
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -99,7 +145,16 @@ pub struct ForecastResponse {
     #[schema(value_type = String, format = DateTime)]
     fetched_at: DateTime<Utc>,
     source: &'static str,
+    freshness: &'static str,
+    age_seconds: i64,
+    refresh_error: Option<RefreshError>,
     days: Vec<ForecastDay>,
+}
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct RefreshError {
+    code: &'static str,
+    message: &'static str,
+    retry_after_secs: Option<u64>,
 }
 #[derive(QueryableByName)]
 struct Location {
@@ -275,8 +330,30 @@ fn response(
         campsite_id: input.campsite_id,
         fetched_at: snapshot.fetched_at,
         source: "OpenWeather",
+        freshness: "fresh",
+        age_seconds: (now - snapshot.fetched_at).num_seconds().max(0),
+        refresh_error: None,
         days,
     }
+}
+
+fn fallback_response(
+    input: &ForecastRequest,
+    snapshot: Option<Snapshot>,
+    now: DateTime<Utc>,
+    thresholds: Thresholds,
+    error: ControlError,
+) -> Result<ForecastResponse, Failure> {
+    let snapshot = snapshot
+        .filter(|value| usable_snapshot(value, now, FALLBACK_MINUTES))
+        .ok_or_else(|| control_failure(error))?;
+    let fresh = usable_snapshot(&snapshot, now, FRESH_MINUTES);
+    let mut result = response(input, snapshot, now, thresholds);
+    if !fresh {
+        result.freshness = "stale";
+        result.refresh_error = Some(refresh_error(error));
+    }
+    Ok(result)
 }
 
 async fn fetch(
@@ -284,8 +361,8 @@ async fn fetch(
     key: &str,
     location: &Location,
     now: DateTime<Utc>,
-) -> Result<Snapshot, ()> {
-    let parsed = reqwest::Url::parse(url).map_err(|_| ())?;
+) -> Result<Snapshot, ControlError> {
+    let parsed = reqwest::Url::parse(url).map_err(|_| ControlError::NotConfigured)?;
     if parsed.host_str().is_none()
         || !parsed.username().is_empty()
         || parsed.password().is_some()
@@ -295,14 +372,14 @@ async fn fetch(
             || (parsed.scheme() == "http"
                 && matches!(parsed.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))))
     {
-        return Err(());
+        return Err(ControlError::NotConfigured);
     }
     let client = reqwest::Client::builder()
         .timeout(StdDuration::from_secs(12))
         .connect_timeout(StdDuration::from_secs(4))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|_| ())?;
+        .map_err(|_| ControlError::NotConfigured)?;
     let mut received = client
         .get(url)
         .query(&[
@@ -313,37 +390,77 @@ async fn fetch(
         ])
         .send()
         .await
-        .map_err(|_| ())?;
-    if !received.status().is_success()
-        || received.content_length().is_some_and(|size| size > 512_000)
-    {
-        return Err(());
+        .map_err(|_| ControlError::ProviderUnavailable)?;
+    match received.status().as_u16() {
+        401 | 403 => return Err(ControlError::NotConfigured),
+        429 => {
+            return Err(ControlError::RateLimited(provider_retry_after(
+                received
+                    .headers()
+                    .get("Retry-After")
+                    .and_then(|value| value.to_str().ok()),
+                Utc::now(),
+            )))
+        }
+        200..=299 => (),
+        _ => return Err(ControlError::ProviderUnavailable),
+    }
+    if received.content_length().is_some_and(|size| size > 512_000) {
+        return Err(ControlError::InvalidProviderData);
     }
     let mut bytes = Vec::new();
-    while let Some(chunk) = received.chunk().await.map_err(|_| ())? {
+    while let Some(chunk) = received
+        .chunk()
+        .await
+        .map_err(|_| ControlError::ProviderUnavailable)?
+    {
         if bytes.len() + chunk.len() > 512_000 {
-            return Err(());
+            return Err(ControlError::InvalidProviderData);
         }
         bytes.extend_from_slice(&chunk);
     }
-    normalize(serde_json::from_slice(&bytes).map_err(|_| ())?, now)
+    normalize(
+        serde_json::from_slice(&bytes).map_err(|_| ControlError::InvalidProviderData)?,
+        now,
+    )
+    .map_err(|_| ControlError::InvalidProviderData)
+}
+
+fn provider_retry_after(value: Option<&str>, now: DateTime<Utc>) -> u64 {
+    value
+        .and_then(|value| {
+            value.trim().parse::<u64>().ok().or_else(|| {
+                DateTime::parse_from_rfc2822(value)
+                    .ok()
+                    .map(|date| (date.with_timezone(&Utc) - now).num_seconds().max(1) as u64)
+            })
+        })
+        .unwrap_or(60)
+        .clamp(1, 86400)
+}
+
+const FRESH_MINUTES: i64 = 15;
+const FALLBACK_MINUTES: i64 = 60;
+
+fn usable_snapshot(snapshot: &Snapshot, now: DateTime<Utc>, max_age_minutes: i64) -> bool {
+    snapshot.fetched_at <= now
+        && snapshot.fetched_at >= now - Duration::minutes(max_age_minutes)
+        && snapshot.slots.iter().any(|slot| slot.timestamp >= now)
 }
 
 async fn cached_snapshot(
     db: &DbConnection,
     campsite: Uuid,
+    max_age_minutes: i64,
 ) -> Result<Option<Snapshot>, ControlError> {
     let id = campsite.to_string();
-    let cached = db.run(move |conn| diesel::sql_query("SELECT document::text FROM campsite_forecast_snapshots WHERE campsite_id = $1::uuid AND fetched_at > now() - interval '15 minutes' ORDER BY fetched_at DESC LIMIT 1")
-        .bind::<Text,_>(id).get_result::<Cached>(conn).optional()).await.map_err(|_| ControlError::Unavailable)?;
+    let cutoff = (Utc::now() - Duration::minutes(max_age_minutes)).to_rfc3339();
+    let cached = db.run(move |conn| diesel::sql_query("SELECT document::text FROM campsite_forecast_snapshots WHERE campsite_id = $1::uuid AND fetched_at >= $2::timestamptz AND fetched_at <= now() ORDER BY fetched_at DESC LIMIT 1")
+        .bind::<Text,_>(id).bind::<Text,_>(cutoff).get_result::<Cached>(conn).optional()).await.map_err(|_| ControlError::StorageUnavailable)?;
     let now = Utc::now();
     Ok(cached
         .and_then(|v| serde_json::from_str::<Snapshot>(&v.document).ok())
-        .filter(|snapshot| {
-            snapshot.fetched_at <= now
-                && snapshot.fetched_at > now - Duration::minutes(15)
-                && snapshot.slots.iter().any(|slot| slot.timestamp >= now)
-        }))
+        .filter(|snapshot| usable_snapshot(snapshot, now, max_age_minutes)))
 }
 
 /// Resolve authentication and browser origin before acquiring a database connection.
@@ -402,12 +519,8 @@ pub async fn forecast(
             "Dolazak mora biti danas, a odlazak posle dolaska, najviše 366 dana kasnije.",
         ));
     }
-    let thresholds = Thresholds::configured().map_err(|_| {
-        failure(
-            Status::ServiceUnavailable,
-            "Prognoza trenutno nije podešena. Pokušajte ponovo kasnije.",
-        )
-    })?;
+    let thresholds =
+        Thresholds::configured().map_err(|_| control_failure(ControlError::NotConfigured))?;
     let id = input.campsite_id.to_string();
     let location = db
         .run(move |conn| {
@@ -424,41 +537,47 @@ pub async fn forecast(
             )
         })?
         .ok_or_else(|| failure(Status::NotFound, "Izabrani kamp nije pronađen."))?;
-    if let Some(snapshot) = cached_snapshot(&db, input.campsite_id)
+    if let Some(snapshot) = cached_snapshot(&db, input.campsite_id, FRESH_MINUTES)
         .await
         .map_err(control_failure)?
     {
         return Ok(Json(response(&input, snapshot, Utc::now(), thresholds)));
     }
-    let key = std::env::var("WEATHER_API_KEY")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .ok_or_else(|| {
-            failure(
-                Status::ServiceUnavailable,
-                "Prognoza trenutno nije podešena. Pokušajte ponovo kasnije.",
-            )
-        })?;
-    let url = std::env::var("CAMPING_FORECAST_API_URL")
-        .unwrap_or_else(|_| "https://api.openweathermap.org/data/2.5/forecast".into());
-    let coordinator = resources
-        .ok_or_else(|| control_failure(ControlError::Unavailable))?
-        .coordinator(&key)
-        .map_err(control_failure)?;
-    let snapshot = coordinator.get_or_fetch(input.campsite_id,
-        || cached_snapshot(&db, input.campsite_id),
-        || async {
-            let snapshot = fetch(&url, &key, &location, Utc::now()).await
-                .map_err(|_| ControlError::Unavailable)?;
-            let document = serde_json::to_string(&snapshot).map_err(|_| ControlError::Unavailable)?;
-            let fetched_at = snapshot.fetched_at.to_rfc3339();
-            let id = input.campsite_id.to_string();
-            db.run(move |conn| diesel::sql_query("INSERT INTO campsite_forecast_snapshots(campsite_id,fetched_at,provider,document) VALUES ($1::uuid,$2::timestamptz,'OpenWeather',$3::jsonb)")
-                .bind::<Text,_>(id).bind::<Text,_>(fetched_at).bind::<Text,_>(document).execute(conn)).await
-                .map_err(|_| ControlError::Unavailable)?;
-            Ok(snapshot)
-        }).await.map_err(control_failure)?;
-    Ok(Json(response(&input, snapshot, Utc::now(), thresholds)))
+    let refreshed = async {
+        let key = std::env::var("WEATHER_API_KEY")
+            .ok().filter(|value| !value.trim().is_empty())
+            .ok_or(ControlError::NotConfigured)?;
+        let url = std::env::var("CAMPING_FORECAST_API_URL")
+            .unwrap_or_else(|_| "https://api.openweathermap.org/data/2.5/forecast".into());
+        let coordinator = resources.ok_or(ControlError::Unavailable)?.coordinator(&key)?;
+        coordinator.get_or_fetch(input.campsite_id,
+            || cached_snapshot(&db, input.campsite_id, FRESH_MINUTES),
+            || async {
+                let snapshot = fetch(&url, &key, &location, Utc::now()).await?;
+                let document = serde_json::to_string(&snapshot).map_err(|_| ControlError::StorageUnavailable)?;
+                let fetched_at = snapshot.fetched_at.to_rfc3339();
+                let id = input.campsite_id.to_string();
+                db.run(move |conn| diesel::sql_query("INSERT INTO campsite_forecast_snapshots(campsite_id,fetched_at,provider,document) VALUES ($1::uuid,$2::timestamptz,'OpenWeather',$3::jsonb)")
+                    .bind::<Text,_>(id).bind::<Text,_>(fetched_at).bind::<Text,_>(document).execute(conn)).await
+                    .map_err(|_| ControlError::StorageUnavailable)?;
+                Ok(snapshot)
+            }).await
+    }.await;
+    match refreshed {
+        Ok(snapshot) => Ok(Json(response(&input, snapshot, Utc::now(), thresholds))),
+        Err(error) => {
+            // Only stable categories are logged: never provider URLs, keys or response bodies.
+            rocket::warn!(
+                "Camping forecast refresh failed: {}",
+                refresh_error(error).code
+            );
+            let snapshot = cached_snapshot(&db, input.campsite_id, FALLBACK_MINUTES)
+                .await
+                .map_err(control_failure)?;
+            let result = fallback_response(&input, snapshot, Utc::now(), thresholds, error)?;
+            Ok(Json(result))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -479,6 +598,100 @@ mod tests {
     }
     fn provider_slot(timestamp: DateTime<Utc>) -> serde_json::Value {
         json!({"dt":timestamp.timestamp(),"main":{"temp":18.5},"weather":[{"id":211,"description":"thunderstorm"}],"wind":{"speed":4.0,"gust":7.0},"pop":0.8,"rain":{"3h":2.5}})
+    }
+    #[test]
+    fn retry_after_accepts_http_dates_and_is_bounded() {
+        let timestamp = now("2026-12-09T12:00:00Z");
+        for (value, seconds) in [
+            (Some("0"), 1),
+            (Some("17"), 17),
+            (Some("999999999"), 86400),
+            (Some("Wed, 09 Dec 2026 12:02:00 GMT"), 120),
+            (Some("bad"), 60),
+            (None, 60),
+        ] {
+            assert_eq!(provider_retry_after(value, timestamp), seconds);
+        }
+    }
+    #[test]
+    fn fallback_age_boundaries_preserve_timestamp_and_reject_future_or_expired_data() {
+        let timestamp = now("2026-12-09T10:00:00Z");
+        let input = request("2026-12-09", "2026-12-19");
+        for (minutes, freshness) in [(15, "fresh"), (16, "stale"), (60, "stale")] {
+            let fetched_at = timestamp - Duration::minutes(minutes);
+            let snapshot = normalize(
+                serde_json::from_value(json!({"list":[
+                    provider_slot(timestamp - Duration::minutes(1)),
+                    provider_slot(timestamp + Duration::hours(1))
+                ]}))
+                .unwrap(),
+                fetched_at,
+            )
+            .unwrap();
+            let result = fallback_response(
+                &input,
+                Some(snapshot),
+                timestamp,
+                Thresholds::default(),
+                ControlError::RateLimited(12),
+            )
+            .unwrap();
+            assert_eq!(result.freshness, freshness);
+            assert_eq!(result.fetched_at, fetched_at);
+            assert_eq!(result.age_seconds, minutes * 60);
+            assert_eq!(
+                result
+                    .refresh_error
+                    .as_ref()
+                    .and_then(|error| error.retry_after_secs),
+                (freshness == "stale").then_some(12)
+            );
+            assert!(result.days[1..]
+                .iter()
+                .all(|day| day.slots.is_empty() && day.warnings.is_empty()));
+            let warnings = serde_json::to_value(&result.days[0].warnings).unwrap();
+            assert_eq!(warnings.as_array().unwrap().len(), 1);
+            assert_eq!(warnings[0]["timestamp"], "2026-12-09T11:00:00Z");
+        }
+        let snapshot = normalize(
+            serde_json::from_value(json!({"list":[provider_slot(timestamp + Duration::hours(1))]}))
+                .unwrap(),
+            timestamp,
+        )
+        .unwrap();
+        for fetched_at in [
+            timestamp - Duration::minutes(60) - Duration::milliseconds(1),
+            timestamp + Duration::milliseconds(1),
+        ] {
+            let mut invalid = snapshot.clone();
+            invalid.fetched_at = fetched_at;
+            assert!(fallback_response(
+                &input,
+                Some(invalid),
+                timestamp,
+                Thresholds::default(),
+                ControlError::ProviderUnavailable
+            )
+            .is_err());
+        }
+        let mut expired = snapshot;
+        expired.slots[0].timestamp = timestamp - Duration::seconds(1);
+        assert!(fallback_response(
+            &input,
+            Some(expired),
+            timestamp,
+            Thresholds::default(),
+            ControlError::ProviderUnavailable
+        )
+        .is_err());
+        assert!(fallback_response(
+            &input,
+            None,
+            timestamp,
+            Thresholds::default(),
+            ControlError::ProviderUnavailable
+        )
+        .is_err());
     }
     #[test]
     fn dates_use_belgrade_and_reject_arbitrary_start_or_unbounded_stays() {
@@ -652,6 +865,54 @@ mod tests {
         .unwrap();
         assert_eq!(result.slots.len(), 1);
         task.join().unwrap();
+    }
+    #[rocket::async_test]
+    async fn provider_failures_keep_safe_categories_and_retry_timing() {
+        use std::io::{Read, Write};
+        for (status, body, expected) in [
+            (401, "private provider message", ControlError::NotConfigured),
+            (429, "private quota details", ControlError::RateLimited(17)),
+            (
+                500,
+                "private upstream failure",
+                ControlError::ProviderUnavailable,
+            ),
+            (
+                200,
+                "invalid provider JSON",
+                ControlError::InvalidProviderData,
+            ),
+        ] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let task = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(StdDuration::from_secs(3)))
+                    .unwrap();
+                let mut bytes = [0; 4096];
+                stream.read(&mut bytes).unwrap();
+                write!(stream,"HTTP/1.1 {status} Test\r\nRetry-After: 17\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
+            });
+            let result = fetch(
+                &format!("http://{address}/forecast"),
+                "test-key",
+                &Location {
+                    latitude: 44.8,
+                    longitude: 20.4,
+                },
+                Utc::now(),
+            )
+            .await;
+            assert_eq!(result.unwrap_err(), expected);
+            let failure = control_failure(expected);
+            assert!(!failure.body.to_string().contains("private"));
+            assert!(failure.body["code"]
+                .as_str()
+                .unwrap()
+                .starts_with("forecast_"));
+            task.join().unwrap();
+        }
     }
     #[rocket::get("/test-session")]
     fn test_session(cookies: &rocket::http::CookieJar<'_>) {
@@ -836,6 +1097,8 @@ mod tests {
             .await;
         assert_eq!(received.status(), Status::Ok);
         let received = received.into_json::<serde_json::Value>().await.unwrap();
+        assert_eq!(received["freshness"], "fresh");
+        assert!(received["refresh_error"].is_null());
         assert_eq!(received["days"].as_array().unwrap().len(), 10);
         assert!(received["days"]
             .as_array()
@@ -863,7 +1126,7 @@ mod tests {
             .header(ContentType::JSON)
             .header(Header::new("Origin", "http://localhost:8001"))
             .header(Header::new("X-Weather-Request", "1"))
-            .body(payload)
+            .body(payload.clone())
             .dispatch()
             .await;
         assert_eq!(again.status(), Status::Ok);
@@ -873,6 +1136,66 @@ mod tests {
             count: i64,
         }
         assert_eq!(diesel::sql_query("SELECT count(*) AS count FROM campsite_forecast_snapshots WHERE campsite_id=$1::uuid").bind::<Text,_>(id.to_string()).get_result::<Count>(&mut connection).unwrap().count,1);
+        // Age the durable record without changing its original forecast horizon.
+        let mut aged = stored.clone();
+        aged.fetched_at = Utc::now() - Duration::minutes(20);
+        let save_aged = |connection: &mut PgConnection, snapshot: &Snapshot| {
+            diesel::sql_query("UPDATE campsite_forecast_snapshots SET fetched_at=$2::timestamptz,document=$3::jsonb WHERE campsite_id=$1::uuid")
+                .bind::<Text,_>(id.to_string()).bind::<Text,_>(snapshot.fetched_at.to_rfc3339())
+                .bind::<Text,_>(serde_json::to_string(snapshot).unwrap()).execute(connection).unwrap();
+        };
+        save_aged(&mut connection, &aged);
+        let fallback = client
+            .post("/backend/camping/forecast")
+            .header(ContentType::JSON)
+            .header(Header::new("Origin", "http://localhost:8001"))
+            .header(Header::new("X-Weather-Request", "1"))
+            .body(payload.clone())
+            .dispatch()
+            .await;
+        assert_eq!(fallback.status(), Status::Ok);
+        let fallback = fallback.into_json::<serde_json::Value>().await.unwrap();
+        assert_eq!(fallback["freshness"], "stale");
+        assert_eq!(
+            fallback["fetched_at"],
+            serde_json::to_value(aged.fetched_at).unwrap()
+        );
+        assert_eq!(
+            fallback["refresh_error"]["code"],
+            "forecast_provider_unavailable"
+        );
+        assert!(fallback["age_seconds"].as_i64().unwrap() >= 1200);
+        assert_eq!(fallback["days"][9]["status"], "unavailable");
+        // Missing configuration can also use the same, explicitly older snapshot.
+        std::env::remove_var("WEATHER_API_KEY");
+        let missing_key = client
+            .post("/backend/camping/forecast")
+            .header(ContentType::JSON)
+            .header(Header::new("Origin", "http://localhost:8001"))
+            .header(Header::new("X-Weather-Request", "1"))
+            .body(payload.clone())
+            .dispatch()
+            .await;
+        assert_eq!(missing_key.status(), Status::Ok);
+        assert_eq!(
+            missing_key.into_json::<serde_json::Value>().await.unwrap()["refresh_error"]["code"],
+            "forecast_not_configured"
+        );
+        std::env::set_var("WEATHER_API_KEY", "test-only-key");
+        aged.fetched_at = Utc::now() - Duration::minutes(61);
+        save_aged(&mut connection, &aged);
+        let expired = client
+            .post("/backend/camping/forecast")
+            .header(ContentType::JSON)
+            .header(Header::new("Origin", "http://localhost:8001"))
+            .header(Header::new("X-Weather-Request", "1"))
+            .body(payload)
+            .dispatch()
+            .await;
+        assert_eq!(expired.status(), Status::ServiceUnavailable);
+        let expired = expired.into_json::<serde_json::Value>().await.unwrap();
+        assert_eq!(expired["code"], "forecast_provider_unavailable");
+        assert!(expired.get("days").is_none());
         diesel::sql_query("DELETE FROM campsites WHERE id=$1::uuid")
             .bind::<Text, _>(id.to_string())
             .execute(&mut connection)

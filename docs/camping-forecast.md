@@ -2,7 +2,7 @@
 
 An authenticated user can retrieve the OpenWeather **5 day / 3 hour** forecast
 for a campsite already stored in PostgreSQL. This endpoint does not use One Call,
-make booking availability claims. Backend application warnings are described below.
+or make booking availability claims. Application warning rules are described below.
 
 ## User interface
 
@@ -22,19 +22,6 @@ Cards show labeled rain, thunderstorm and snow badges only for available interva
 within that campsite's selected stay. Missing days remain unknown; partial days
 are identified. Rain/snow are millimetres per provider interval, not snow depth.
 The coverage explanation accounts for five rolling days intersecting six dates.
-
-HTTP 401 stops scheduling and opens the existing Auth0 login modal once through
-`camping-login-required`; server-side User authorization remains mandatory. Each
-forecast has a 25-second browser deadline. Search changes/unmounting cancel the
-queue and ignore obsolete replies. HTTP/JSON/network errors are friendly and may
-be retried per campsite in the modal; retry does not repeat campsite discovery.
-HTTP 429 pauses new work for Retry-After and enables explicit retry after the
-countdown. No unbounded automatic retry loop is used. CORS exposes Retry-After
-for the separate local frontend/backend ports. Departure remains exclusive and
-bounded to 366 days.
-
-Provider references: [five-day forecast](https://openweathermap.org/api/forecast5)
-and [weather condition codes](https://openweathermap.org/api/weather-conditions).
 
 ## Application warnings
 
@@ -59,11 +46,30 @@ guarantee. Weather does not change amenity matching or ranking.
 
 Finite positive values are required for wind/gust/rain; temperatures must be
 within the accepted provider temperature range, with cold below heat. Invalid
-configuration returns a friendly temporary-unavailability error. Apply identical settings on all
+configuration returns `forecast_not_configured`. Apply identical settings on all
 backend replicas. A precipitation probability alone does not trigger heavy rain.
 A snow condition without a positive volume does not invent a measured volume.
 Unavailable dates have no warnings. Repeated codes get one compact card badge,
 while the modal lists individual dated forecast terms and triggering values.
+
+HTTP 401 stops scheduling and opens the existing Auth0 login modal once through
+`camping-login-required`; server-side User authorization remains mandatory. Each
+forecast has a 25-second browser deadline. Search changes/unmounting cancel the
+queue and ignore obsolete replies. HTTP/JSON/network errors are friendly and may
+be retried per campsite in the modal; retry does not repeat campsite discovery.
+HTTP 429 pauses new work for Retry-After and enables explicit retry after the
+countdown. No unbounded automatic retry loop is used. CORS exposes Retry-After
+for the separate local frontend/backend ports. Departure remains exclusive and
+bounded to 366 days.
+
+Stale successes also pause queued work when their refresh metadata contains
+retry timing. Manual retry preserves usable prior data on failure. Original
+retrieval time and age are displayed, with local age advancement anchored to the
+server's `age_seconds`. Expired intervals and data older than one hour are removed
+from the display without new requests, including while the dialog remains open.
+
+Provider references: [five-day forecast](https://openweathermap.org/api/forecast5)
+and [weather condition codes](https://openweathermap.org/api/weather-conditions).
 
 ## Configuration and migration
 
@@ -82,6 +88,29 @@ An absent API key produces a friendly "not configured" response. Network,
 provider authorization/quota failures and malformed provider responses produce a
 friendly temporary-unavailability response. Provider URLs, keys, response bodies
 and raw errors are never returned or logged by this module.
+
+## Forecast age and refresh failures
+
+A snapshot up to 15 minutes old is fresh and bypasses provider work. When refresh
+fails, the endpoint may return a snapshot up to **60 minutes** old (inclusive),
+provided it still has nonexpired intervals. Its original `fetched_at` and forecast
+horizon are preserved. It is explicitly marked `freshness: "stale"`, with
+`age_seconds` and `refresh_error: {code,message,retry_after_secs}`. A concurrently
+saved fresh snapshot is returned as fresh. Older/future-dated/fully expired
+snapshots cannot be used. Authentication, origin, input and campsite existence
+checks are never bypassed by fallback. A database outage cannot recover data
+that cannot be read.
+
+Without fallback data, errors retain friendly `error` text and add stable `code`:
+`forecast_not_configured`, `forecast_provider_unavailable`,
+`forecast_invalid_provider_data`, `forecast_coordination_unavailable`,
+`forecast_storage_unavailable`, or `forecast_rate_limited`. Provider HTTP 401/403
+means server configuration trouble, not a user login failure. Provider HTTP 429
+retains bounded retry timing (60 seconds when missing/unparseable), as does the
+existing Redis forecast budget. A stale success includes that timing in
+`refresh_error.retry_after_secs`; a failure uses HTTP 429 and `Retry-After`.
+Only stable error categories are logged, never provider bodies, keys or URLs.
+The browser uses allowlisted messages and preserves search results during errors.
 
 ## API
 
@@ -155,7 +184,11 @@ budget is not a guarantee against the provider's account-wide limit.
 Provider requests have 4-second connect/12-second overall timeouts, redirects
 disabled, a 512 KB body limit and a maximum accepted rolling horizon of five days.
 Unavailable data is never invented to fill the rest of a stay. Snapshot retention
-cleanup remains separate work.
+cleanup remains unimplemented and requires separate approval. Each successful
+refresh inserts a new historical snapshot row. A future cleanup job could delete
+only `campsite_forecast_snapshots` rows older than 48 hours, preserving campsites,
+current forecasts, and the one-hour fallback window. Its purpose is to bound
+database growth, not to control freshness (which is checked on every request).
 
 ## Verification
 
@@ -198,8 +231,7 @@ rain/thunderstorm details, safe HTML error handling and a 320px mobile dialog.
 An independent live call with the configured server key returned 40 forecast
 intervals. During that initial check local PostgreSQL on port 55432 was
 stopped and the Docker PostgreSQL migration was applied. Later orchestration
-verification also reached the migrated native PostgreSQL instance successfully. Commit execution was not approved, so this slice remains
-uncommitted for review.
+verification also reached the migrated native PostgreSQL instance successfully.
 
 ## Combined-search verification
 
@@ -215,5 +247,29 @@ exposure was additionally verified with an allowed cross-origin request.
 All 15 forecast tests passed together with local Redis and PostgreSQL, including
 the mocked HTTP-to-database route and cross-pool budget/in-flight checks. The live
 OpenWeather access check documented earlier was not repeated for this UI change.
-Live Auth0 login was not part of these fixture tests. Changes remain local for
-user review; no new commit or push was executed.
+Live Auth0 login was not part of these fixture tests. That baseline was committed
+and pushed before the warning and stale-fallback changes described above.
+
+## Warning and fallback verification
+
+Verified December 9, 2026 for the approved warning/fallback slice:
+
+- `cargo test -p backend forecast -- --include-ignored` passed **21 tests**, with
+  `TEST_FORECAST_DATABASE_URL` pointing to the local migrated Docker database and
+  `TEST_FORECAST_REDIS_URL` to the local development Redis. This includes warning
+  threshold boundaries/configuration, unsupported coverage, exact 15/60-minute
+  boundaries, rejection of future/expired snapshots, provider HTTP failure mapping,
+  numeric/date `Retry-After`, shared Redis quotas and authenticated HTTP-to-database
+  fallback. The database test removes its own temporary campsite/snapshots.
+- `trunk build --release --dist /tmp/weatherapp-warning-dist` passed.
+- Both `tests/integration/camping_ui/weather.cjs` and `check.cjs` passed against
+  that release output; the weather suite also passed against source files.
+  Fixtures cover authoritative backend warnings, compact nonduplicated badges,
+  unavailable-day suppression, stale quota timing, safe error messages, failed
+  and successful manual refresh, local expiry beyond 60 minutes, cancellation,
+  authentication prompts and 320px layout. The mobile modal image was inspected.
+- JavaScript syntax checks and `git diff --check` passed. Existing unrelated Rust
+  warnings remain. No live OpenWeather or Auth0 login was exercised for this slice.
+
+No retention job, database cleanup migration, commit or push was introduced in
+this warning/fallback slice. Historical snapshot cleanup still requires approval.

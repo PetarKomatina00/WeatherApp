@@ -53,7 +53,6 @@
     const values = slots.map(slot => slot[key]).filter(finite);
     return values.length ? Math.max(...values) : null;
   };
-
   // Thresholds belong to the backend; these labels only present its decisions.
   const warningLabels = {
     thunderstorm: ['⛈', 'Grmljavina', ''], strong_wind: ['💨', 'Jak vetar', 'm/s'],
@@ -61,6 +60,18 @@
     low_temperature: ['❄', 'Niska temperatura', '°C'], high_temperature: ['🌡', 'Visoka temperatura', '°C'],
     snow: ['🌨', 'Sneg ili susnežica', 'mm / 3 h']
   };
+  const errorMessages = {
+    forecast_not_configured: 'Prognoza još nije podešena. Pokušajte kasnije.',
+    forecast_provider_unavailable: 'Servis vremenske prognoze trenutno ne odgovara. Pokušajte ponovo.',
+    forecast_invalid_provider_data: 'Servis trenutno nije vratio upotrebljivu prognozu. Pokušajte ponovo.',
+    forecast_coordination_unavailable: 'Pribavljanje prognoze trenutno nije dostupno. Pokušajte kasnije.',
+    forecast_storage_unavailable: 'Prognozu trenutno nije moguće sačuvati ili pročitati. Pokušajte ponovo.',
+    forecast_rate_limited: 'Dostignuto je ograničenje broja zahteva za prognozu.',
+    invalid_request: 'Izabrani datumi nisu prihvaćeni. Ponovite pretragu kampova.',
+    forbidden: 'Nemate dozvolu za pribavljanje ove prognoze.',
+    campsite_not_found: 'Ovaj kamp više nije dostupan. Ponovite pretragu kampova.'
+  };
+  const errorText = code => Object.hasOwn(errorMessages, code) ? errorMessages[code] : 'Prognoza trenutno nije dostupna. Pokušajte ponovo.';
 
   window.createCampingWeather = ({backend, request, campsites, openDialog, closeDialog, isCurrent}) => {
     const dates = stayDates(request);
@@ -82,12 +93,21 @@
     let selectedDate = dates[0];
 
     const actualDay = (record, date) => record.forecast?.days.find(day => day.date === date);
+    const forecastAge = record => {
+      const forecast = record.forecast;
+      if (!forecast) return Infinity;
+      return finite(forecast.age_seconds) ? Math.max(0, forecast.age_seconds) + Math.max(0, Date.now() - record.receivedAt) / 1000 : Math.max(0, (Date.now() - new Date(forecast.fetched_at).getTime()) / 1000);
+    };
+    const forecastTime = record => {
+      const fetched = new Date(record.forecast?.fetched_at).getTime();
+      return Number.isFinite(fetched) ? fetched + forecastAge(record) * 1000 : Date.now();
+    };
     const daySlots = (record, date) => {
       const day = actualDay(record, date);
-      if (day?.status === 'unavailable' || !Array.isArray(day?.slots)) return [];
+      if (forecastAge(record) > 3600 || day?.status === 'unavailable' || !Array.isArray(day?.slots)) return [];
       return day.slots.filter(slot => {
         const timestamp = new Date(slot.timestamp);
-        if (Number.isNaN(timestamp.getTime())) return false;
+        if (Number.isNaN(timestamp.getTime()) || timestamp.getTime() < forecastTime(record)) return false;
         const parts = new Intl.DateTimeFormat('en', {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(timestamp);
         const part = type => parts.find(value => value.type === type)?.value;
         return `${part('year')}-${part('month')}-${part('day')}` === date;
@@ -99,6 +119,14 @@
       const warnings = actualDay(record, date)?.warnings;
       return Array.isArray(warnings) ? warnings.filter(warning => warning && Object.hasOwn(warningLabels, warning.code) && timestamps.has(new Date(warning.timestamp).getTime())) : [];
     };
+    const freshnessText = record => {
+      if (!record.forecast) return '';
+      const fetched = new Date(record.forecast.fetched_at);
+      const age = forecastAge(record);
+      const ageText = Number.isFinite(age) ? ` · Starost: ${Math.floor(Math.max(0, age) / 60)} min` : '';
+      return `Pribavljeno: ${Number.isNaN(fetched.getTime()) ? '—' : fetched.toLocaleString('sr-Latn-RS', {timeZone: zone})}${ageText}`;
+    };
+    const staleText = record => record.forecast?.freshness === 'stale' ? 'Osvežavanje nije uspelo — prikazujemo ranije preuzetu prognozu.' : '';
     const coverage = record => {
       const available = dates.filter(date => daySlots(record, date).length > 0);
       const partial = available.filter(date => actualDay(record, date)?.status === 'partial');
@@ -106,6 +134,10 @@
     };
     const waitSeconds = record => Math.max(0, Math.ceil((Math.max(record.retryAt, blockedUntil) - Date.now()) / 1000));
     const stateText = record => {
+      if (record.forecast) {
+        const result = coverage(record);
+        return `Prognoza: ${result.available} od ${dates.length} dana${result.partial ? ` (${result.partial} delimično)` : ''}.${result.unavailable ? ` Za ${result.unavailable} dana prognoza još nije dostupna.` : ''}`;
+      }
       if (record.status === 'queued') return blockedUntil > Date.now() ? 'Pribavljanje prognoze čeka zbog ograničenja broja zahteva.' : 'Prognoza čeka na pribavljanje…';
       if (record.status === 'loading') return 'Učitavanje prognoze…';
       if (record.status === 'auth') return 'Prijavite se da biste pogledali prognozu.';
@@ -118,11 +150,20 @@
       const slots = allSlots(record), found = hazards(slots);
       const warnings = [...new Map(dates.flatMap(date => dayWarnings(record, date)).map(warning => [warning.code, warning])).values()];
       const warningCodes = new Set(warnings.map(warning => warning.code));
+      record.cardAgeMinute = Math.floor(forecastAge(record) / 60);
+      record.lastWait = waitSeconds(record);
+      record.nextSlotAt = slots.length ? Math.min(...slots.map(slot => new Date(slot.timestamp).getTime())) : Infinity;
       for (const area of record.cards) {
         area.replaceChildren();
         area.append(element('p', stateText(record), 'camping-weather-card-state'));
         area.classList.toggle('is-error', record.status === 'error');
-        if (record.status === 'ready' && slots.length) {
+        area.classList.toggle('is-stale', record.forecast?.freshness === 'stale');
+        if (record.forecast) {
+          if (staleText(record)) area.append(element('p', staleText(record), 'camping-weather-stale'));
+          area.append(element('p', freshnessText(record), 'camping-weather-age'));
+          if (record.status === 'error' || (record.forecast.freshness === 'stale' && record.message)) area.append(element('p', record.message, 'camping-weather-hint'));
+        }
+        if (record.forecast && slots.length) {
           const badges = element('ul', '', 'camping-weather-badges');badges.setAttribute('aria-label', 'Pojave u dostupnim terminima boravka');
           for (const [key, label, warning] of [['rain', '🌧 Kiša', 'heavy_rain'], ['thunder', '⛈ Grmljavina', 'thunderstorm'], ['snow', '❄ Sneg', 'snow']]) if (found[key] && !warningCodes.has(warning)) badges.append(element('li', label, `camping-weather-${key}`));
           if (badges.childElementCount) area.append(badges, element('p', 'U dostupnom delu prognoze.', 'camping-weather-hint'));
@@ -136,9 +177,9 @@
     };
     const updateProgress = () => {
       const values = [...records.values()];
-      const ready = values.filter(record => record.status === 'ready').length;
-      const failed = values.filter(record => record.status === 'error').length;
-      const pending = values.filter(record => ['queued', 'loading'].includes(record.status)).length;
+      const ready = values.filter(record => record.forecast).length;
+      const failed = values.filter(record => record.status === 'error' && !record.forecast).length;
+      const pending = values.filter(record => ['queued', 'loading'].includes(record.status) && !record.forecast).length;
       const completed = ready + failed;
       progress.dataset.completed = String(completed);progress.dataset.total = String(values.length);
       progress.textContent = loginRequested ? 'Prijavite se da biste nastavili.' : pending ? `Obrađeno: ${completed}/${values.length} · Prognoze: ${ready} pribavljeno · ${pending} u obradi${failed ? ` · ${failed} nedostupno` : ''}.` : `Obrađeno: ${completed}/${values.length} · Prognoze: ${ready} pribavljeno${failed ? ` · ${failed} trenutno nedostupno` : ''}.`;
@@ -146,7 +187,7 @@
 
     const renderDetail = record => {
       const panel = modal.panel;panel.replaceChildren();
-      if (record.status !== 'ready') {
+      if (!record.forecast) {
         panel.className = 'camping-weather-panel is-empty';
         panel.append(element('span', record.status === 'error' ? '☁' : '◷', 'camping-weather-empty-icon'), element('h4', stateText(record)), element('p', 'Pretraga kampova i izabrani uslovi ostaju sačuvani.', 'camping-weather-hint'));
         return;
@@ -193,19 +234,20 @@
     const renderModal = record => {
       if (!modal || !record) return;
       const result = coverage(record);
-      modal.coverage.textContent = record.status === 'ready' ? `Dostupno: ${result.available} od ${dates.length} dana boravka${result.partial ? ` · Delimično: ${result.partial}` : ''}.${result.unavailable ? ` Za ${result.unavailable} dana prognoza još nije dostupna.` : ''} Prognoza obuhvata do pet dana od trenutka upita, uz moguće delove šest kalendarskih datuma.` : stateText(record);
-      const fetched = new Date(record.forecast?.fetched_at);
-      modal.meta.textContent = record.forecast ? `${record.forecast.source || 'OpenWeather'} · Pribavljeno: ${Number.isNaN(fetched.getTime()) ? '—' : fetched.toLocaleString('sr-Latn-RS', {timeZone: zone})}` : 'OpenWeather · Intervali od tri sata';
-      modal.retry.hidden = record.status !== 'error';
-      modal.retry.disabled = waitSeconds(record) > 0;
+      modal.coverage.textContent = record.forecast ? `Dostupno: ${result.available} od ${dates.length} dana boravka${result.partial ? ` · Delimično: ${result.partial}` : ''}.${result.unavailable ? ` Za ${result.unavailable} dana prognoza još nije dostupna.` : ''} Prognoza obuhvata do pet dana od trenutka upita, uz moguće delove šest kalendarskih datuma.` : stateText(record);
+      modal.meta.textContent = record.forecast ? `OpenWeather · ${freshnessText(record)}` : 'OpenWeather · Intervali od tri sata';
+      modal.freshness.textContent = [staleText(record), record.status === 'error' || record.forecast?.freshness === 'stale' ? record.message : '', record.forecast && ['loading', 'queued'].includes(record.status) ? 'Osvežavanje prognoze…' : ''].filter(Boolean).join(' ');
+      modal.freshness.hidden = !modal.freshness.textContent;
+      modal.retry.hidden = record.status !== 'error' && record.forecast?.freshness !== 'stale';
+      modal.retry.disabled = ['loading', 'queued'].includes(record.status) || waitSeconds(record) > 0;
       modal.retry.textContent = waitSeconds(record) ? `Pokušaj ponovo za ${waitSeconds(record)} s` : 'Pokušaj ponovo';
       for (const [date, button] of modal.days) {
         const slots = daySlots(record, date), actual = actualDay(record, date);
         button.setAttribute('aria-pressed', String(date === selectedDate));
         button.classList.toggle('is-selected', date === selectedDate);
-        button.classList.toggle('is-unavailable', record.status === 'ready' && !slots.length);
+        button.classList.toggle('is-unavailable', Boolean(record.forecast) && !slots.length);
         const warnings = dayWarnings(record, date);
-        const note = record.status !== 'ready' ? 'Čeka se prognoza' : !slots.length ? 'Bez podataka' : actual.status === 'partial' ? 'Delimično' : 'Dostupno';
+        const note = !record.forecast ? 'Čeka se prognoza' : !slots.length ? 'Bez podataka' : actual.status === 'partial' ? 'Delimično' : 'Dostupno';
         button.querySelector('.camping-weather-day-icon').textContent = symbol(slots);
         button.querySelector('.camping-weather-day-temperature').textContent = temperatureRange(slots);
         button.querySelector('.camping-weather-day-note').textContent = note;
@@ -231,6 +273,7 @@
       selector.value = selectedId;label.append(selector);
       const meta = element('p', '', 'camping-weather-meta');controls.append(label, meta);
       const coverageBox = element('p', '', 'camping-weather-coverage');
+      const freshness = element('p', '', 'camping-weather-stale');freshness.setAttribute('role', 'status');freshness.hidden = true;
       const retry = element('button', 'Pokušaj ponovo', 'camping-weather-retry');retry.type = 'button';retry.hidden = true;
       const strip = element('div', '', 'camping-weather-days');strip.setAttribute('role', 'group');strip.setAttribute('aria-label', 'Izaberite dan boravka');
       const dayButtons = new Map();
@@ -242,12 +285,12 @@
         strip.append(button);dayButtons.set(date, button);
       }
       const panel = element('section', '', 'camping-weather-panel');panel.setAttribute('aria-label', 'Detalji izabranog dana');
-      content.append(element('p', `${request.arrival} — ${request.departure} · ${dates.length} dana boravka · odlazak nije uključen`, 'camping-weather-hint'), controls, coverageBox, retry, element('p', 'Izaberite dan za detalje. Sivo označeni dani još nemaju dostupnu prognozu.', 'camping-weather-hint'), strip, panel, element('p', 'Prikaz prognoze nije potvrda bezbednosti, slobodnih mesta ili dostupnosti opreme.', 'camping-weather-footnote'));
-      modal = {coverage: coverageBox, meta, retry, days: dayButtons, panel};
+      content.append(element('p', `${request.arrival} — ${request.departure} · ${dates.length} dana boravka · odlazak nije uključen`, 'camping-weather-hint'), controls, coverageBox, freshness, retry, element('p', 'Izaberite dan za detalje. Sivo označeni dani još nemaju dostupnu prognozu.', 'camping-weather-hint'), strip, panel, element('p', 'Prikaz prognoze nije potvrda bezbednosti, slobodnih mesta ili dostupnosti opreme.', 'camping-weather-footnote'));
+      modal = {coverage: coverageBox, meta, freshness, retry, days: dayButtons, panel};
       selector.addEventListener('change', () => {selectedId = selector.value;renderModal(records.get(selectedId));});
       retry.addEventListener('click', () => {
         const record = records.get(selectedId);
-        if (!current() || !record || record.status !== 'error' || waitSeconds(record)) return;
+        if (!current() || !record || ['loading', 'queued'].includes(record.status) || (record.status !== 'error' && record.forecast?.freshness !== 'stale') || waitSeconds(record)) return;
         record.status = 'queued';record.retryAt = 0;notify(record);pump();
       });
       renderModal(records.get(selectedId));
@@ -275,12 +318,17 @@
         const response = await fetch(`${backend.replace(/\/$/, '')}/camping/forecast`, {method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json', 'X-Weather-Request': '1'}, body: JSON.stringify({campsite_id: record.camp.id, arrival: request.arrival, departure: request.departure}), signal: controller.signal});
         if (!current() || loginRequested) return;
         if (response.status === 401) {unauthorized();return;}
-        if (response.status === 429) {
-          record.status = 'error';record.message = 'Prognoza nije pribavljena zbog ograničenja broja zahteva. Pokušajte ponovo.';
-          record.retryAt = Date.now() + retryAfter(response.headers.get('Retry-After')) * 1000;
-          blockedUntil = Math.max(blockedUntil, record.retryAt);return;
+        if (!response.ok) {
+          const body = await response.json().catch(() => null);
+          if (!current() || loginRequested) return;
+          record.status = 'error';record.message = errorText(response.status === 429 ? 'forecast_rate_limited' : body?.code);
+          if (response.status === 429) {
+            const seconds = response.headers.get('Retry-After') || (finite(body?.retry_after_secs) ? String(Math.ceil(body.retry_after_secs)) : null);
+            record.retryAt = Date.now() + retryAfter(seconds) * 1000;
+            blockedUntil = Math.max(blockedUntil, record.retryAt);
+          }
+          return;
         }
-        if (!response.ok) throw new Error('Forecast unavailable');
         const forecast = await response.json();
         if (!current() || loginRequested) return;
         if (!forecast || !Array.isArray(forecast.days) || !forecast.days.length || String(forecast.campsite_id) !== String(record.camp.id)) throw new Error('Invalid forecast');
@@ -289,7 +337,12 @@
           if (!day || !dates.includes(day.date) || seen.has(day.date) || !['available', 'partial', 'unavailable'].includes(day.status) || !Array.isArray(day.slots) || day.slots.some(slot => !slot || typeof slot !== 'object')) throw new Error('Invalid forecast');
           seen.add(day.date);
         }
-        record.forecast = forecast;record.status = 'ready';
+        record.forecast = forecast;record.receivedAt = Date.now();record.status = 'ready';record.retryAt = 0;
+        record.message = forecast.freshness === 'stale' && forecast.refresh_error ? errorText(forecast.refresh_error.code) : '';
+        if (forecast.freshness === 'stale' && finite(forecast.refresh_error?.retry_after_secs) && forecast.refresh_error.retry_after_secs > 0) {
+          record.retryAt = Date.now() + Math.min(86400, Math.ceil(forecast.refresh_error.retry_after_secs)) * 1000;
+          blockedUntil = Math.max(blockedUntil, record.retryAt);
+        }
       } catch (_) {
         if (current() && !loginRequested) {record.status = 'error';record.message = 'Prognoza trenutno nije dostupna. Pokušajte ponovo.';}
       } finally {
@@ -317,9 +370,24 @@
         timer = setInterval(() => {
           if (!current()) {clearInterval(timer);timer = null;return;}
           if (!loginRequested) {
-            for (const record of records.values()) if (record.status === 'error' && record.retryAt) updateCard(record);
+            for (const record of records.values()) {
+              if (record.forecast && forecastAge(record) > 3600) {
+                record.forecast = null;
+                if (!['loading', 'queued'].includes(record.status)) record.status = 'error';
+                record.message = 'Prognoza je zastarela i trenutno nije dostupna. Pokušajte ponovo.';
+                notify(record);
+              } else if (record.forecast && (record.cardAgeMinute !== Math.floor(forecastAge(record) / 60) || forecastTime(record) > record.nextSlotAt)) {
+                updateCard(record);
+                if (modal && String(record.camp.id) === selectedId) renderModal(record);
+              } else if (record.status === 'error' && record.lastWait !== waitSeconds(record)) updateCard(record);
+            }
             const selected = records.get(selectedId);
-            if (modal && selected?.status === 'error') {modal.retry.disabled = waitSeconds(selected) > 0;modal.retry.textContent = waitSeconds(selected) ? `Pokušaj ponovo za ${waitSeconds(selected)} s` : 'Pokušaj ponovo';modal.coverage.textContent = stateText(selected);}
+            if (modal && selected) {
+              if (selected.forecast) modal.meta.textContent = `OpenWeather · ${freshnessText(selected)}`;
+              modal.retry.disabled = ['loading', 'queued'].includes(selected.status) || waitSeconds(selected) > 0;
+              modal.retry.textContent = waitSeconds(selected) ? `Pokušaj ponovo za ${waitSeconds(selected)} s` : 'Pokušaj ponovo';
+              if (!selected.forecast) modal.coverage.textContent = stateText(selected);
+            }
             pump();
           }
         }, 1000);

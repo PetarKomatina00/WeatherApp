@@ -129,3 +129,6 @@
 .camping-weather-day-warning{font-size:.63rem;font-weight:700;color:#85591b;min-height:.8rem}
 .camping-weather-alerts{margin:1rem 0;padding:.85rem 1rem;border:1px solid #ebd2a7;border-left:4px solid #b98532;border-radius:9px;background:#fff8ed;color:#6f4d20}
 .camping-weather-alerts h5{font-size:.85rem;margin:0}.camping-weather-alerts ul{padding-left:1.2rem;margin:.6rem 0 0;display:grid;gap:.45rem;font-size:.8rem;line-height:1.65}
+.camping-weather-stale{padding:.6rem .75rem;border:1px solid #ead5ad;border-radius:8px;background:#fff8e9;color:#79551d;font-size:.77rem;line-height:1.65;margin:.55rem 0}
+.camping-weather-stale[hidden]{display:none}.camping-weather-age{font-size:.7rem;line-height:1.6;color:#6e7c70;margin:.35rem 0}
+.camping-weather-card.is-stale{border-top-color:#dcc38e}

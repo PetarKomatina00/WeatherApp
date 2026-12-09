@@ -101,5 +101,8 @@ The weather slice combines authenticated campsite discovery with automatic
 forecast retrieval. One display button above the results opens daily forecast
 cards and a campsite selector. It uses the free OpenWeather five-day/three-hour product at catalog
 coordinates, preserves rain and thunderstorm data, and distinguishes available,
-partial and unavailable stay dates. This slice does not add warning thresholds
-or change amenity ranking. See [configuration and behavior](camping-forecast.md).
+partial and unavailable stay dates. Backend application warnings cover thunder,
+wind/gusts, heavy rain, low/high temperatures and snow, with configurable product
+thresholds. Failed refreshes may use a clearly marked snapshot up to one hour
+old, without extending coverage or changing amenity ranking. Historical snapshot
+cleanup remains a proposal. See [configuration and behavior](camping-forecast.md).
