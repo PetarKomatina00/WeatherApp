@@ -1,0 +1,1 @@
+DROP INDEX campsite_forecast_retention_idx;

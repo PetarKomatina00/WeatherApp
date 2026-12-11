@@ -84,6 +84,25 @@ services:
       timeout: 2s
       retries: 60
 
+  # One scheduled worker per environment; no API port or backend replica.
+  forecast-maintenance:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: production
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 15s
+    working_dir: /app
+    command: ["./forecast_cleanup", "--apply", "--watch"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the existing database URL with Docker hostname postgres}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
   migrate:
     build:
       context: .

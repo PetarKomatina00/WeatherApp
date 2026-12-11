@@ -66,6 +66,7 @@ WORKDIR /app
 
 COPY --from=builder /app/backend/target/release/backend /app/backend
 COPY --from=builder /app/backend/target/release/import_campsites /app/import_campsites
+COPY --from=builder /app/backend/target/release/forecast_cleanup /app/forecast_cleanup
 COPY config/Rocket.production.toml /app/Rocket.toml
 
 EXPOSE 8000

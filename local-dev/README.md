@@ -94,6 +94,7 @@ TRUNK_BIN and DIESEL_BIN may specify executable paths.
 | --- | --- | --- |
 | PostgreSQL | 55432 | `.state/postgres/`, `.state/postgres.log` |
 | Redis | 56379 | `.state/appendonlydir/`, `.state/redis.log` |
+| Forecast maintenance | none | `.state/forecast-maintenance.log` |
 | Rust backend | 8000 | `.state/backend.log` |
 | Trunk frontend | 8001 | `.state/frontend.log` |
 | Python AI | 8002 | `.state/ai.log` |
@@ -186,3 +187,25 @@ change compiles the backend first, then replaces only its managed process; other
 services remain running. A compilation failure keeps the previous server and
 writes diagnostics to `local-dev/.state/backend.log`. Restart sessions launched
 before this watcher was added once to enable automatic reload.
+
+## Forecast snapshot maintenance
+
+`start.sh` also starts one owned forecast maintenance worker after migrations.
+It deletes forecast snapshots older than 48 hours on startup and every 15 minutes;
+it does not delete campsite data. Ctrl+C stops it with other local services.
+The worker writes sanitized UTC counts/errors to `.state/forecast-maintenance.log`.
+Restart an existing session to activate this worker.
+
+To preview or delete expired snapshots while **native local-dev is running**:
+
+```sh
+./local-dev/cleanup-forecasts.sh
+./local-dev/cleanup-forecasts.sh --apply
+```
+
+The preview is read-only. This wrapper attaches to the private native database
+using its password file; it never starts/stops PostgreSQL or uses the Docker
+DATABASE_URL from backend/.env. A mismatched native port is rejected. For Docker,
+run `docker compose exec forecast-maintenance ./forecast_cleanup` and add
+`--apply` to delete. See [forecast retention](../docs/forecast-retention.md) for
+scheduled behavior, settings and failure handling.

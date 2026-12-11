@@ -269,16 +269,43 @@ class Session:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=['start','import'])
+    parser.add_argument('mode',choices=['start','import','cleanup'])
     parser.add_argument('--no-ai',action='store_true',help='Start map/weather without Python AI services')
     parser.add_argument('--input',type=Path,default=ROOT/'tmp/serbia-campsites.json')
     parser.add_argument('--dry-run',action='store_true',help='Import validation only; no services or writes')
+    parser.add_argument('--apply', action='store_true', help='Actually delete expired forecasts (cleanup mode only)')
     args = parser.parse_args()
+    if args.apply and args.mode != 'cleanup':
+        parser.error('--apply is supported only for cleanup')
     if args.dry_run and args.mode!='import':
         parser.error('--dry-run is supported only for import')
-    source=args.input.resolve(strict=True)
     env=environment()
     tool('cargo')
+    if args.mode == 'cleanup':
+        if args.dry_run:
+            parser.error('cleanup previews by default; omit --dry-run')
+        # Attach only to the private cluster; never start/stop services or inherit
+        # backend/.env DATABASE_URL, which may target the Docker database.
+        password_file = STATE/'postgres-password'
+        if not password_file.is_file():
+            raise RuntimeError('Start native local-dev first; private database credentials are missing.')
+        port = int(env.get('LOCAL_POSTGRES_PORT', '55432'))
+        if not 1024 <= port <= 65535:
+            raise RuntimeError('LOCAL_POSTGRES_PORT must be between 1024 and 65535.')
+        password = password_file.read_text().strip()
+        if not password:
+            raise RuntimeError('Private database credentials are empty.')
+        pg = postgres_tools(env)
+        running = subprocess.run([pg['pg_ctl'], '-D', str(STATE/'postgres'), 'status'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if running.returncode:
+            raise RuntimeError('Native local PostgreSQL is not running; start local-dev first.')
+        metadata = (STATE/'postgres/postmaster.pid').read_text().splitlines()
+        if len(metadata) < 4 or metadata[3] != str(port):
+            raise RuntimeError('Native PostgreSQL port does not match this configuration; check LOCAL_POSTGRES_PORT.')
+        env['DATABASE_URL'] = f'postgres://weatherapp_local:{quote(password,safe="")}@127.0.0.1:{port}/weather_app_db'
+        run([tool('cargo'),'run','--locked','-p','backend','--bin','forecast_cleanup','--', *(['--apply'] if args.apply else [])], env)
+        return
+    source=args.input.resolve(strict=True)
     if args.dry_run:
         run([tool('cargo'),'run','--locked','-p','backend','--bin','import_campsites','--',
              '--input',str(source),'--dry-run'],env)
@@ -323,6 +350,7 @@ def main():
             if args.mode=='import':
                 print('Import complete. Local data is retained; PostgreSQL will stop.',flush=True)
                 return
+            session.spawn('forecast-maintenance',[tool('cargo'),'run','--locked','-p','backend','--bin','forecast_cleanup','--','--apply','--watch'])
             session.spawn('catalog-watch',[tool('cargo'),'run','--locked','-p','backend','--bin','import_campsites','--','--input',str(source),'--apply','--sync','--watch'])
             redis_port=int(env.get('LOCAL_REDIS_PORT','56379'))
             if not 1024<=redis_port<=65535:
