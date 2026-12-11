@@ -35,6 +35,10 @@ impl ForecastResources {
         Self { pool, limit }
     }
 
+    pub(super) fn cache_pool(&self) -> Pool {
+        self.pool.clone()
+    }
+
     pub(super) fn coordinator(&self, api_key: &str) -> Result<Coordinator, ControlError> {
         // Multiple keys belonging to one provider account must share the configured account ID.
         let identity = std::env::var("CAMPING_FORECAST_ACCOUNT_ID")
@@ -129,7 +133,8 @@ impl Coordinator {
         }
     }
 
-    /// Load closures read durable snapshots; fetch must save its snapshot before completing.
+    /// Load(true) must check durable storage after lease acquisition, even when follower
+    /// Load(false) calls throttle durable reads. Fetch must persist before completing.
     /// No Redis connection is held while a follower sleeps. The calling Rocket guard
     /// retains its database pool slot until the request ends, including bounded waiting.
     pub(super) async fn get_or_fetch<T, Load, LoadFuture, Fetch, FetchFuture>(
@@ -139,16 +144,17 @@ impl Coordinator {
         fetch: Fetch,
     ) -> Result<T, ControlError>
     where
-        Load: FnMut() -> LoadFuture,
+        Load: FnMut(bool) -> LoadFuture,
         LoadFuture: Future<Output = Result<Option<T>, ControlError>>,
         Fetch: FnOnce() -> FetchFuture,
         FetchFuture: Future<Output = Result<T, ControlError>>,
     {
         let deadline = Instant::now() + WAIT;
         let lease = loop {
-            if let Some(value) = timeout_at(deadline.min(Instant::now() + REDIS_TIMEOUT), load())
-                .await
-                .map_err(|_| ControlError::Unavailable)??
+            if let Some(value) =
+                timeout_at(deadline.min(Instant::now() + REDIS_TIMEOUT), load(false))
+                    .await
+                    .map_err(|_| ControlError::Unavailable)??
             {
                 return Ok(value);
             }
@@ -165,7 +171,7 @@ impl Coordinator {
         };
         let result = timeout(WORK_TIMEOUT, async {
             // Another replica can have saved between the first cache read and acquisition.
-            if let Some(value) = load().await? {
+            if let Some(value) = load(true).await? {
                 return Ok(value);
             }
             self.reserve().await?;
@@ -216,7 +222,7 @@ mod tests {
         let value = control
             .get_or_fetch(
                 Uuid::new_v4(),
-                || async { Ok(Some(42)) },
+                |_| async { Ok(Some(42)) },
                 || async {
                     calls.fetch_add(1, Ordering::SeqCst);
                     Ok(0)
@@ -236,7 +242,7 @@ mod tests {
         let result = control
             .get_or_fetch(
                 Uuid::new_v4(),
-                || async { Ok(None::<u32>) },
+                |_| async { Ok(None::<u32>) },
                 || async {
                     calls.fetch_add(1, Ordering::SeqCst);
                     Ok(42)
@@ -270,13 +276,67 @@ mod tests {
                 control
                     .get_or_fetch(
                         camp,
-                        || {
+                        |_| {
                             let cache = read_cache.clone();
                             async move { Ok(*cache.lock().unwrap()) }
                         },
                         || async move {
                             calls.fetch_add(1, Ordering::SeqCst);
                             sleep(Duration::from_millis(150)).await;
+                            *write_cache.lock().unwrap() = Some(42);
+                            Ok(42)
+                        },
+                    )
+                    .await
+            }));
+        }
+        let mut results = Vec::new();
+        for task in tasks {
+            results.push(task.await.unwrap());
+        }
+        cleanup(&coordinator(pools[0].clone(), &namespace, 1), &[camp]).await;
+        assert!(results.iter().all(|value| *value == Ok(42)));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[rocket::async_test]
+    #[ignore = "Requires isolated TEST_FORECAST_REDIS_URL"]
+    async fn failed_cache_publication_still_rechecks_durable_data_after_acquiring_lease() {
+        let url = std::env::var("TEST_FORECAST_REDIS_URL").expect("Set isolated Redis URL");
+        let pools = [pool(&url), pool(&url), pool(&url)];
+        let namespace = format!("test:camping:{}", Uuid::new_v4());
+        let camp = Uuid::new_v4();
+        let cache = Arc::new(Mutex::new(None::<u32>));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let barrier = Arc::new(rocket::tokio::sync::Barrier::new(18));
+        let mut tasks = Vec::new();
+        for index in 0..18 {
+            let control = coordinator(pools[index % 3].clone(), &namespace, 1);
+            let read_cache = cache.clone();
+            let write_cache = cache.clone();
+            let calls = calls.clone();
+            let barrier = barrier.clone();
+            tasks.push(rocket::tokio::spawn(async move {
+                barrier.wait().await;
+                control
+                    .get_or_fetch(
+                        camp,
+                        |force_durable| {
+                            let cache = read_cache.clone();
+                            // Simulate failed Redis cache publication and a follower's
+                            // one-second durable-read throttle. Only an owner's forced
+                            // recheck can observe the persisted result during this race.
+                            async move {
+                                Ok(if force_durable {
+                                    *cache.lock().unwrap()
+                                } else {
+                                    None
+                                })
+                            }
+                        },
+                        || async move {
+                            calls.fetch_add(1, Ordering::SeqCst);
+                            sleep(Duration::from_millis(10)).await;
                             *write_cache.lock().unwrap() = Some(42);
                             Ok(42)
                         },
@@ -305,7 +365,7 @@ mod tests {
         let result = first
             .get_or_fetch(
                 camps[0],
-                || async { Ok(None::<u32>) },
+                |_| async { Ok(None::<u32>) },
                 || async {
                     calls.fetch_add(1, Ordering::SeqCst);
                     Ok(42)
@@ -315,7 +375,7 @@ mod tests {
         let denied = replica
             .get_or_fetch(
                 camps[1],
-                || async { Ok(None::<u32>) },
+                |_| async { Ok(None::<u32>) },
                 || async {
                     calls.fetch_add(1, Ordering::SeqCst);
                     Ok(0)
@@ -325,7 +385,7 @@ mod tests {
         let cached = replica
             .get_or_fetch(
                 camps[0],
-                || async { Ok(Some(42)) },
+                |_| async { Ok(Some(42)) },
                 || async {
                     calls.fetch_add(1, Ordering::SeqCst);
                     Ok(0)
@@ -358,7 +418,7 @@ mod tests {
                 control
                     .get_or_fetch(
                         camp,
-                        || async { Ok(None::<u32>) },
+                        |_| async { Ok(None::<u32>) },
                         || async move {
                             calls.fetch_add(1, Ordering::SeqCst);
                             Ok(42)
@@ -410,7 +470,7 @@ mod tests {
         let failed = control
             .get_or_fetch(
                 camp,
-                || async { Ok(None::<u32>) },
+                |_| async { Ok(None::<u32>) },
                 || async { Err(ControlError::Unavailable) },
             )
             .await;

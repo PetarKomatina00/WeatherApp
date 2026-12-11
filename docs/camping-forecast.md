@@ -148,15 +148,21 @@ slots are unavailable, not sunny or dry.
 ## Persistence and resource bounds
 
 `campsite_forecast_snapshots` stores complete normalized snapshots, their campsite,
-provider and retrieval timestamp. Responses intersect a snapshot with the requested
-stay, dropping expired slots. PostgreSQL snapshots younger than 15 minutes are
-reused before any Redis coordination or provider-budget admission. Authentication
-and browser-origin checks run before database or Redis access.
+provider, original location and retrieval timestamp. Responses intersect a snapshot
+with the requested stay, dropping expired slots. After authentication, origin and
+catalogue-location checks, fresh snapshots are read from Redis first, then
+PostgreSQL. PostgreSQL hits fill Redis only for the remainder of the original
+15-minute freshness window. No cache hit spends provider budget. See
+[Redis snapshot caching](forecast-redis-cache.md). Existing legacy snapshots
+without verifiable coordinates require one refresh; they cannot supply fallback
+for a potentially relocated campsite.
 
 On a cache miss, replicas coordinate using the existing Redis pool. A campsite
 lease lasts 45 seconds and has a unique acquisition token. Followers wait at most
-15 seconds, polling the durable snapshot approximately every 250 ms without holding
-Redis connections while sleeping. Rocket retains the request database pool slot
+15 seconds, polling the snapshot cache approximately every 250 ms, with durable
+reads throttled to at most once per second. The owner always rechecks durable
+storage on a cache miss after acquiring its lease, even within that throttle
+window. No Redis connection is held while sleeping. Rocket retains the request database pool slot
 during this bounded wait, so follower bursts can still cause database pool pressure. The owner rechecks the snapshot after acquiring
 the lease, reserves provider budget, fetches and persists before releasing. Work
 is bounded to 20 seconds, and each Redis acquisition/command is bounded to one
@@ -183,12 +189,12 @@ budget is not a guarantee against the provider's account-wide limit.
 
 Provider requests have 4-second connect/12-second overall timeouts, redirects
 disabled, a 512 KB body limit and a maximum accepted rolling horizon of five days.
-Unavailable data is never invented to fill the rest of a stay. Snapshot retention
-cleanup remains unimplemented and requires separate approval. Each successful
-refresh inserts a new historical snapshot row. A future cleanup job could delete
-only `campsite_forecast_snapshots` rows older than 48 hours, preserving campsites,
-current forecasts, and the one-hour fallback window. Its purpose is to bound
-database growth, not to control freshness (which is checked on every request).
+Unavailable data is never invented to fill the rest of a stay. Each successful
+refresh inserts a new historical snapshot row. The separate `forecast-maintenance`
+worker now deletes only `campsite_forecast_snapshots` rows older than 48 hours,
+on startup and every 900 seconds thereafter. Its purpose is to bound database
+growth, not to control freshness. Preview/manual commands, locking, timeouts,
+local and Compose operation are described in [forecast retention](forecast-retention.md).
 
 ## Verification
 
@@ -271,5 +277,36 @@ Verified December 9, 2026 for the approved warning/fallback slice:
 - JavaScript syntax checks and `git diff --check` passed. Existing unrelated Rust
   warnings remain. No live OpenWeather or Auth0 login was exercised for this slice.
 
-No retention job, database cleanup migration, commit or push was introduced in
-this warning/fallback slice. Historical snapshot cleanup still requires approval.
+No retention job or cleanup migration was introduced in that warning/fallback
+slice. Retention and Redis snapshot caching were separately approved afterward.
+
+## Retention and snapshot-cache delivery
+
+The next approved slice adds the two independently scoped components linked above.
+No UI/API response shape or amenity ranking changed. Shared provider-budget and
+authentication protections remain in place. Verification uses disposable
+PostgreSQL/Redis containers and a controlled provider, never the application
+database or live OpenWeather. Detailed evidence is recorded after integration.
+
+Integration verification completed on December 9, 2026:
+
+- All **24 forecast tests** passed, with no ignored tests, against a disposable
+  PostgreSQL 17 container and Redis container. The provider was a local HTTP
+  fixture. This includes cache TTL, corrupt-entry repair, location isolation,
+  Redis outage fallback, authenticated warm-cache responses, rate budgets and
+  18 concurrent requests through three pools when cache publication fails.
+- All **5 retention CLI unit tests** passed, including the libpq URI encoding
+  regression discovered during real SQL integration.
+- `python3 scripts/check_forecast_retention.py --config <disposable test config>`
+  passed preview immutability, old/new cutoff, repeat cleanup, camp/contact
+  preservation, advisory-lock exclusion, startup/repeated worker execution,
+  unavailable-database retries, SIGTERM and native Session process-group shutdown.
+  Its default mode provisions and removes its own disposable PostgreSQL.
+- Both local retention-wrapper tests passed. Both Compose configurations passed
+  `config --quiet` (production used dummy runtime values, not printed secrets).
+  Python/Bash syntax, Rust formatting and `git diff --check` passed.
+
+Application data was not cleaned during verification. Full production images and
+the running application stack were not rebuilt/redeployed in this check; rebuild
+and restart activate the new worker and migration in that environment. No live
+Auth0/provider call, commit or push was made for these two tasks.

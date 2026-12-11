@@ -1,4 +1,5 @@
 //! Authenticated five-day forecasts, application warnings and bounded stale fallback.
+mod snapshot_cache;
 mod warnings;
 use super::forecast_control::ControlError;
 pub use super::forecast_control::ForecastResources;
@@ -128,6 +129,8 @@ pub struct ForecastSlot {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Snapshot {
     fetched_at: DateTime<Utc>,
+    #[serde(default)]
+    location: Option<SnapshotLocation>,
     slots: Vec<ForecastSlot>,
 }
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -155,6 +158,11 @@ pub struct RefreshError {
     code: &'static str,
     message: &'static str,
     retry_after_secs: Option<u64>,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+struct SnapshotLocation {
+    latitude: f64,
+    longitude: f64,
 }
 #[derive(QueryableByName)]
 struct Location {
@@ -272,6 +280,7 @@ fn normalize(document: ProviderDocument, fetched_at: DateTime<Utc>) -> Result<Sn
         return Err(());
     }
     Ok(Snapshot {
+        location: None,
         fetched_at,
         slots: slots.into_values().collect(),
     })
@@ -419,11 +428,16 @@ async fn fetch(
         }
         bytes.extend_from_slice(&chunk);
     }
-    normalize(
+    let mut snapshot = normalize(
         serde_json::from_slice(&bytes).map_err(|_| ControlError::InvalidProviderData)?,
         now,
     )
-    .map_err(|_| ControlError::InvalidProviderData)
+    .map_err(|_| ControlError::InvalidProviderData)?;
+    snapshot.location = Some(SnapshotLocation {
+        latitude: location.latitude,
+        longitude: location.longitude,
+    });
+    Ok(snapshot)
 }
 
 fn provider_retry_after(value: Option<&str>, now: DateTime<Utc>) -> u64 {
@@ -451,6 +465,7 @@ fn usable_snapshot(snapshot: &Snapshot, now: DateTime<Utc>, max_age_minutes: i64
 async fn cached_snapshot(
     db: &DbConnection,
     campsite: Uuid,
+    location: &Location,
     max_age_minutes: i64,
 ) -> Result<Option<Snapshot>, ControlError> {
     let id = campsite.to_string();
@@ -460,7 +475,29 @@ async fn cached_snapshot(
     let now = Utc::now();
     Ok(cached
         .and_then(|v| serde_json::from_str::<Snapshot>(&v.document).ok())
-        .filter(|snapshot| usable_snapshot(snapshot, now, max_age_minutes)))
+        .filter(|snapshot| snapshot_cache::valid(snapshot, location, now, max_age_minutes)))
+}
+
+async fn fresh_snapshot(
+    db: &DbConnection,
+    campsite: Uuid,
+    location: &Location,
+    cache: Option<&snapshot_cache::SnapshotCache>,
+    read_database: bool,
+) -> Result<Option<Snapshot>, ControlError> {
+    if let Some(cache) = cache {
+        if let Some(snapshot) = cache.load().await {
+            return Ok(Some(snapshot));
+        }
+    }
+    if !read_database {
+        return Ok(None);
+    }
+    let snapshot = cached_snapshot(db, campsite, location, FRESH_MINUTES).await?;
+    if let (Some(cache), Some(snapshot)) = (cache, snapshot.as_ref()) {
+        cache.store(snapshot).await;
+    }
+    Ok(snapshot)
 }
 
 /// Resolve authentication and browser origin before acquiring a database connection.
@@ -537,7 +574,10 @@ pub async fn forecast(
             )
         })?
         .ok_or_else(|| failure(Status::NotFound, "Izabrani kamp nije pronađen."))?;
-    if let Some(snapshot) = cached_snapshot(&db, input.campsite_id, FRESH_MINUTES)
+    let cache = resources.as_ref().map(|resources| {
+        snapshot_cache::SnapshotCache::new(resources.cache_pool(), input.campsite_id, &location)
+    });
+    if let Some(snapshot) = fresh_snapshot(&db, input.campsite_id, &location, cache.as_ref(), true)
         .await
         .map_err(control_failure)?
     {
@@ -549,9 +589,18 @@ pub async fn forecast(
             .ok_or(ControlError::NotConfigured)?;
         let url = std::env::var("CAMPING_FORECAST_API_URL")
             .unwrap_or_else(|_| "https://api.openweathermap.org/data/2.5/forecast".into());
-        let coordinator = resources.ok_or(ControlError::Unavailable)?.coordinator(&key)?;
+        let coordinator = resources.as_ref().ok_or(ControlError::Unavailable)?.coordinator(&key)?;
+        let last_database_read = std::sync::Mutex::new(std::time::Instant::now());
         coordinator.get_or_fetch(input.campsite_id,
-            || cached_snapshot(&db, input.campsite_id, FRESH_MINUTES),
+            |force_durable| {
+                let read_database = {
+                    let mut last = last_database_read.lock().unwrap();
+                    let read = force_durable || last.elapsed() >= StdDuration::from_secs(1);
+                    if read { *last = std::time::Instant::now(); }
+                    read
+                };
+                fresh_snapshot(&db, input.campsite_id, &location, cache.as_ref(), read_database)
+            },
             || async {
                 let snapshot = fetch(&url, &key, &location, Utc::now()).await?;
                 let document = serde_json::to_string(&snapshot).map_err(|_| ControlError::StorageUnavailable)?;
@@ -560,6 +609,7 @@ pub async fn forecast(
                 db.run(move |conn| diesel::sql_query("INSERT INTO campsite_forecast_snapshots(campsite_id,fetched_at,provider,document) VALUES ($1::uuid,$2::timestamptz,'OpenWeather',$3::jsonb)")
                     .bind::<Text,_>(id).bind::<Text,_>(fetched_at).bind::<Text,_>(document).execute(conn)).await
                     .map_err(|_| ControlError::StorageUnavailable)?;
+                if let Some(cache) = &cache { cache.store(&snapshot).await; }
                 Ok(snapshot)
             }).await
     }.await;
@@ -571,7 +621,7 @@ pub async fn forecast(
                 "Camping forecast refresh failed: {}",
                 refresh_error(error).code
             );
-            let snapshot = cached_snapshot(&db, input.campsite_id, FALLBACK_MINUTES)
+            let snapshot = cached_snapshot(&db, input.campsite_id, &location, FALLBACK_MINUTES)
                 .await
                 .map_err(control_failure)?;
             let result = fallback_response(&input, snapshot, Utc::now(), thresholds, error)?;
@@ -1049,7 +1099,7 @@ mod tests {
         let pool = deadpool_redis::Config::from_url(redis_url)
             .create_pool(Some(deadpool_redis::Runtime::Tokio1))
             .unwrap();
-        let resources = ForecastResources::from_pool(pool);
+        let resources = ForecastResources::from_pool(pool.clone());
         let config = rocket::Config::figment().merge((
             "databases",
             json!({"postgres":{"url":database_url,"pool_size":2}}),
@@ -1065,7 +1115,7 @@ mod tests {
         )
         .unwrap();
         let client = Client::tracked(
-            rocket::custom(config)
+            rocket::custom(config.clone())
                 .manage(resources)
                 .manage(security)
                 .attach(DbConnection::fairing())
@@ -1120,7 +1170,12 @@ mod tests {
         let stored: Snapshot = serde_json::from_str(&stored.document).unwrap();
         assert!(stored.slots[0].thunderstorm);
         assert_eq!(stored.slots[0].rain_mm_3h, 2.5);
-        // The mock server is now gone; a second click must reuse the saved snapshot.
+        // The mock server is gone and the durable snapshot temporarily absent: a warm
+        // Redis read must serve the full response without reading snapshot rows.
+        diesel::sql_query("DELETE FROM campsite_forecast_snapshots WHERE campsite_id=$1::uuid")
+            .bind::<Text, _>(id.to_string())
+            .execute(&mut connection)
+            .unwrap();
         let again = client
             .post("/backend/camping/forecast")
             .header(ContentType::JSON)
@@ -1130,6 +1185,57 @@ mod tests {
             .dispatch()
             .await;
         assert_eq!(again.status(), Status::Ok);
+        diesel::sql_query("INSERT INTO campsite_forecast_snapshots(campsite_id,fetched_at,provider,document) VALUES ($1::uuid,$2::timestamptz,'OpenWeather',$3::jsonb)")
+            .bind::<Text,_>(id.to_string()).bind::<Text,_>(stored.fetched_at.to_rfc3339())
+            .bind::<Text,_>(serde_json::to_string(&stored).unwrap()).execute(&mut connection).unwrap();
+        // A fresh durable response remains available if the cache Redis is down.
+        let unused = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let unused_address = unused.local_addr().unwrap();
+        drop(unused);
+        let unavailable_pool =
+            deadpool_redis::Config::from_url(format!("redis://{unused_address}/"))
+                .create_pool(Some(deadpool_redis::Runtime::Tokio1))
+                .unwrap();
+        let fallback_security = crate::web_security::WebSecurity::new(
+            false,
+            "http://localhost:8001",
+            "http://localhost:8000",
+            "example.auth0.com",
+            "client",
+            "audience",
+            &[],
+        )
+        .unwrap();
+        let redis_down_client = Client::tracked(
+            rocket::custom(config)
+                .manage(ForecastResources::from_pool(unavailable_pool))
+                .manage(fallback_security)
+                .attach(DbConnection::fairing())
+                .attach(TestIdentity)
+                .mount("/backend", routes![forecast, test_session]),
+        )
+        .await
+        .unwrap();
+        redis_down_client
+            .get("/backend/test-session")
+            .dispatch()
+            .await;
+        let durable_response = redis_down_client
+            .post("/backend/camping/forecast")
+            .header(ContentType::JSON)
+            .header(Header::new("Origin", "http://localhost:8001"))
+            .header(Header::new("X-Weather-Request", "1"))
+            .body(payload.clone())
+            .dispatch()
+            .await;
+        assert_eq!(durable_response.status(), Status::Ok);
+        assert_eq!(
+            durable_response
+                .into_json::<serde_json::Value>()
+                .await
+                .unwrap()["freshness"],
+            "fresh"
+        );
         #[derive(QueryableByName)]
         struct Count {
             #[diesel(sql_type = diesel::sql_types::BigInt)]
@@ -1144,6 +1250,17 @@ mod tests {
                 .bind::<Text,_>(id.to_string()).bind::<Text,_>(snapshot.fetched_at.to_rfc3339())
                 .bind::<Text,_>(serde_json::to_string(snapshot).unwrap()).execute(connection).unwrap();
         };
+        // Remove this test camp's independent fresh cache before testing PG fallback.
+        snapshot_cache::SnapshotCache::new(
+            pool.clone(),
+            id,
+            &Location {
+                latitude: 44.8,
+                longitude: 20.4,
+            },
+        )
+        .clear()
+        .await;
         save_aged(&mut connection, &aged);
         let fallback = client
             .post("/backend/camping/forecast")

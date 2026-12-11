@@ -103,4 +103,6 @@ User reviews the implemented option 1. Review evidence is recorded in
 `docs/camping-forecast.md`. Commit/push remains subject to authorization.
 Application warnings and a bounded one-hour stale fallback are implemented in the
 next approved slice; verification is recorded in `docs/camping-forecast.md`.
-Weather-based ranking and historical snapshot cleanup remain separate proposals.
+Snapshot cleanup and Redis caching were separately approved and implemented;
+see `docs/forecast-retention.md` and `docs/forecast-redis-cache.md`.
+Weather-based ranking remains a separate proposal.

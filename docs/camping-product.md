@@ -104,5 +104,7 @@ coordinates, preserves rain and thunderstorm data, and distinguishes available,
 partial and unavailable stay dates. Backend application warnings cover thunder,
 wind/gusts, heavy rain, low/high temperatures and snow, with configurable product
 thresholds. Failed refreshes may use a clearly marked snapshot up to one hour
-old, without extending coverage or changing amenity ranking. Historical snapshot
-cleanup remains a proposal. See [configuration and behavior](camping-forecast.md).
+old, without extending coverage or changing amenity ranking. Full snapshots are
+cached in Redis until their original 15-minute expiry; a separate maintenance
+worker removes snapshots older than 48 hours every 15 minutes. See
+[configuration and behavior](camping-forecast.md).
